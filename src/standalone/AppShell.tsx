@@ -31,6 +31,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   return (
     <div className="stemtown-scope flex min-h-screen bg-background text-foreground" style={{ fontFamily: "'Segoe UI', Inter, system-ui, sans-serif", ["--stem-top" as string]: "3.5rem" }}>
       <aside
+        data-app-chrome
         className={cn(
           "sticky top-0 hidden h-screen shrink-0 flex-col overflow-hidden bg-[#10275C] text-white transition-[width] md:flex",
           open ? "w-60" : "w-14",
@@ -69,7 +70,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       </aside>
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-30 flex h-14 items-center gap-3 border-b border-border bg-card px-4">
+        <header data-app-chrome className="sticky top-0 z-30 flex h-14 items-center gap-3 border-b border-border bg-card px-4">
           <button type="button" onClick={() => setOpen((o) => !o)} aria-label="Ẩn/hiện menu" className="rounded-md p-1.5 hover:bg-secondary">
             <PanelLeft className="size-5" />
           </button>

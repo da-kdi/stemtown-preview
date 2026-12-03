@@ -60,3 +60,7 @@ body {
   background: var(--background);
   color: var(--foreground);
 }
+
+/* Chế độ trình chiếu: ẩn vỏ app (sidebar/header), chỉ còn dashboard */
+html.stem-present [data-app-chrome] { display: none !important; }
+html.stem-present .stemtown-scope { --stem-top: 0px !important; }

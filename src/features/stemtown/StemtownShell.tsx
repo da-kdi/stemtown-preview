@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { AlertTriangle, Building2, Check, ChevronDown, FilterX, LayoutGrid, Loader2, RefreshCw, RotateCcw, ShoppingBag, Wallet } from "lucide-react";
+import { AlertTriangle, Building2, Check, ChevronDown, FilterX, LayoutGrid, Loader2, Maximize, Minimize, RefreshCw, RotateCcw, ShoppingBag, Wallet } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 
 import { Button } from "@/components/ui/button";
@@ -60,6 +60,36 @@ export function StemtownDashboard() {
   });
 
   const [resetKey, setResetKey] = useState(0);
+  /** Chế độ trình chiếu: ẩn sidebar/header của app, bật toàn màn hình (nếu trình duyệt cho phép). */
+  const [present, setPresent] = useState(false);
+  useEffect(() => {
+    document.documentElement.classList.toggle("stem-present", present);
+    return () => document.documentElement.classList.remove("stem-present");
+  }, [present]);
+  useEffect(() => {
+    const onFs = () => {
+      if (!document.fullscreenElement) setPresent(false);
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setPresent(false);
+    };
+    document.addEventListener("fullscreenchange", onFs);
+    window.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("fullscreenchange", onFs);
+      window.removeEventListener("keydown", onKey);
+    };
+  }, []);
+  const togglePresent = () => {
+    if (present) {
+      setPresent(false);
+      if (document.fullscreenElement) void document.exitFullscreen().catch(() => {});
+      return;
+    }
+    setPresent(true);
+    // Trong khung nhúng có thể bị chặn: vẫn giữ chế độ trình chiếu (ẩn menu) dù không vào được toàn màn hình.
+    void document.documentElement.requestFullscreen?.().catch(() => {});
+  };
   const updatedAt = dataUpdatedAt
     ? (() => {
         const d = new Date(dataUpdatedAt);
@@ -88,6 +118,15 @@ export function StemtownDashboard() {
 
   return (
     <div className="stemtown-scope space-y-5">
+      {present && (
+        <button
+          type="button"
+          onClick={togglePresent}
+          className="fixed right-3 top-2 z-50 inline-flex items-center gap-1.5 rounded-full border border-border bg-card/90 px-3 py-1 text-xs font-medium text-muted-foreground shadow-sm backdrop-blur hover:text-foreground"
+        >
+          <Minimize className="h-3.5 w-3.5" /> Thoát (Esc)
+        </button>
+      )}
       <div data-stem-bar className="sticky top-[var(--stem-top,0px)] z-20 -mx-1 flex flex-wrap items-center gap-3 bg-background/95 px-1 py-2 backdrop-blur">
         <div className="flex flex-wrap items-center gap-4">
           <h1 className="text-2xl font-bold">STEM TOWN</h1>
@@ -164,6 +203,10 @@ export function StemtownDashboard() {
           </Button>
           <Button variant="outline" size="sm" onClick={() => setResetKey((k) => k + 1)}>
             <FilterX className="mr-2 h-4 w-4" /> Đặt lại tất cả
+          </Button>
+          <Button variant={present ? "default" : "outline"} size="sm" onClick={togglePresent}>
+            {present ? <Minimize className="mr-2 h-4 w-4" /> : <Maximize className="mr-2 h-4 w-4" />}
+            {present ? "Thoát trình chiếu" : "Trình chiếu"}
           </Button>
         </div>
       )}
