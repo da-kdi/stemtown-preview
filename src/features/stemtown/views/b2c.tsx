@@ -275,7 +275,7 @@ function TopCustomersChart({
           </button>
         ))}
       </div>
-      <ResponsiveContainer width="100%" height={340}>
+      <ResponsiveContainer width="100%" height={290}>
         <BarChart data={top10} layout="vertical" margin={{ top: 8, right: 60, left: 8, bottom: 0 }}>
           <CartesianGrid strokeDasharray="3 3" stroke={CHART_COLORS.grid} horizontal={false} />
           <XAxis type="number" {...axisProps} tickFormatter={metric === "value" ? shortLabel : (v: number) => formatNumber(v)} />
@@ -424,6 +424,7 @@ export function B2CPage() {
   const [filters, setFilters] = useState<Filters>({ ...defaultFilters, model: "b2c" });
   const { sel, toggle, clear, clearAll, chips } = useCrossFilter(CROSS_LABELS);
   const selectedPhone = sel["phone"] ?? null;
+  const [catMetric, setCatMetric] = useState<"revenue" | "qty" | "avg">("revenue");
   const [compareMode] = useState<CompareMode>("none");
   const compare: CompareMode = isCompareValid(filters.timeUnit, compareMode) ? compareMode : "none";
   const [openMonths, setOpenMonths] = useState<Record<string, boolean>>({});
@@ -1029,6 +1030,16 @@ export function B2CPage() {
 
   const selectedCustomer = data.topCustomers.find((c) => c.phone === selectedPhone);
 
+  const catRows =
+    catMetric === "qty"
+      ? data.byCategoryQty
+      : catMetric === "avg"
+        ? data.byCategory.map((c) => {
+            const q = data.byCategoryQty.find((x) => x.name === c.name)?.value ?? 0;
+            return { name: c.name, value: q ? c.value / q : 0 };
+          })
+        : data.byCategory;
+
   return (
     <DashboardShell
       title="B2C - Khách lẻ"
@@ -1046,64 +1057,71 @@ export function B2CPage() {
       />
 
 
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
-        <KpiCard
-          label="Doanh thu B2C"
-          numeric={data.revenue}
-          format={formatCurrency}
-          change={null}
-          icon={<Wallet className="size-4" />}
-          subMetrics={[targetSubMetric(data.revenue, data.targetB2C)]}
-        />
-        <KpiCard
-          label="Khách hàng (có SĐT)"
-          numeric={data.customers}
-          format={(n) => formatNumber(Math.round(n))}
-          unit="khách"
-          change={null}
-          subtitle={"\n"}
-          icon={<Users className="size-4" />}
-          subMetrics={[
-            targetSubMetric(data.customers, data.targetStudentsB2C, (n) => `${formatNumber(Math.round(n))} khách`),
-          ]}
-        />
-        <KpiCard
-          label="Số sản phẩm"
-          numeric={data.quantity}
-          format={(n) => formatNumber(Math.round(n))}
-          unit="sản phẩm"
-          change={null}
-          icon={<Package className="size-4" />}
-        />
-        <KpiCard
-          label="Giá trị trung bình/ đơn hàng"
-          {...(data.aov === null ? { unavailable: true } : { numeric: data.aov, format: formatCurrency })}
-          change={null}
-          subtitle={`${formatNumber(data.orders)} đơn hàng`}
-          icon={<Wallet className="size-4" />}
-        />
-        <KpiCard
-          label="Tỷ lệ khách quay lại"
-          {...(data.repeatRate === null
-            ? { unavailable: true }
-            : { numeric: data.repeatRate, format: (n: number) => formatPercent(n) })}
-          change={null}
-          subtitle="Khách có ≥ 2 đơn / khách có SĐT"
-          icon={<Repeat className="size-4" />}
-        />
+      <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)_minmax(0,2fr)]">
+        <div className="flex flex-col gap-4">
+          <KpiCard
+            label="Doanh thu B2C"
+            numeric={data.revenue}
+            format={formatCurrency}
+            change={null}
+            icon={<Wallet className="size-4" />}
+            subMetrics={[
+              targetSubMetric(data.revenue, data.targetB2C),
+              {
+                label: "Giá trị trung bình/ đơn hàng",
+                value: data.aov === null ? "—" : formatCurrency(data.aov),
+                belowText: `${formatNumber(data.orders)} đơn hàng`,
+              },
+            ]}
+          />
+          <KpiCard
+            label="Khách hàng"
+            numeric={data.customers}
+            format={(n) => formatNumber(Math.round(n))}
+            unit="khách (có SĐT)"
+            change={null}
+            icon={<Users className="size-4" />}
+            subMetrics={[
+              targetSubMetric(data.customers, data.targetStudentsB2C, (n) => `${formatNumber(Math.round(n))} khách`),
+              {
+                label: "Tỷ lệ khách quay lại",
+                value: data.repeatRate === null ? "—" : formatPercent(data.repeatRate),
+                belowText: "Khách có ≥ 2 đơn / khách có SĐT",
+              },
+            ]}
+          />
+        </div>
+        <Panel
+          title="Cơ cấu sản phẩm"
+          code="CH-B2C-01"
+          isEmpty={data.byCategory.length === 0}
+          action={
+            <div className="inline-flex gap-1 rounded-full border border-border bg-card p-0.5 text-xs">
+              {([["revenue", "Doanh thu"], ["qty", "Số lượng"], ["avg", "Giá trị TB"]] as const).map(([k, l]) => (
+                <button key={k} type="button" onClick={() => setCatMetric(k)} className={cn("rounded-full px-2.5 py-1 font-medium", catMetric === k ? "bg-primary text-primary-foreground" : "text-muted-foreground")}>{l}</button>
+              ))}
+            </div>
+          }
+        >
+          <SimpleBar
+            rows={catRows}
+            unit={catMetric === "qty" ? "sản phẩm" : "đ"}
+            total={catMetric === "revenue" ? data.revenue : undefined}
+            selected={sel["category"]}
+            onSelect={(name) => toggle("category", name)}
+            color={categoryColor}
+          />
+        </Panel>
+        <Panel title="Top 10 khách hàng chi tiêu nhiều nhất" code="CH-B2C-02" isEmpty={data.allCustomers.length === 0}>
+          <TopCustomersChart customers={data.allCustomers} selectedPhone={selectedPhone} onSelect={(phone) => toggle("phone", phone)} />
+        </Panel>
       </div>
 
-      <Panel title="🚩 Chỉ số nổi bật" isEmpty={data.insights.length === 0}>
-        <InsightList items={data.insights} />
-      </Panel>
-
-      <SectionHeader title="Doanh thu & sản phẩm" subtitle="Xu hướng doanh thu, sản lượng và cơ cấu theo nguồn/danh mục" />
-
-      <div className="grid gap-4 xl:grid-cols-3">
+      <div className="grid gap-4 xl:grid-cols-2">
         <BreakdownTimelineChart
           title="Doanh thu B2C theo thời gian"
-          subtitle="Toggle đổi cách phân rã (breakdown) — metric luôn là Doanh thu"
-          code="CH-B2C-01"
+          subtitle="Cột chồng theo nhóm sản phẩm, đường là tổng"
+          code="CH-B2C-03"
           unit="đ"
           valueFn={(r) => r.revenue}
           rows={data.rows}
@@ -1118,8 +1136,8 @@ export function B2CPage() {
         />
         <BreakdownTimelineChart
           title="Số lượng sản phẩm theo thời gian"
-          subtitle="Toggle đổi cách phân rã (breakdown) — metric luôn là Số lượng sản phẩm"
-          code="CH-B2C-02"
+          subtitle="Cột chồng theo danh mục, đường là tổng số SP"
+          code="CH-B2C-04"
           unit="sản phẩm"
           valueFn={(r) => r.quantity}
           rows={data.rows}
@@ -1131,46 +1149,218 @@ export function B2CPage() {
           firstOrderByPhone={data.firstOrderByPhone}
           toggle={toggle}
         />
-        <BreakdownTimelineChart
-          title="Số lượng đơn hàng theo thời gian"
-          subtitle="Toggle đổi cách phân rã (breakdown) — metric luôn là Số lượng đơn hàng"
-          code="CH-B2C-02B"
-          unit="đơn"
-          valueFn={() => 1}
-          rows={data.rows}
-          buckets={data.buckets}
-          timeUnit={filters.timeUnit}
-          categories={data.categories}
-          top5Staff={data.top5Staff}
-          staffGroupOf={data.staffGroupOf}
-          firstOrderByPhone={data.firstOrderByPhone}
-          toggle={toggle}
-        />
       </div>
 
-      <div className="grid gap-4 xl:grid-cols-3">
-        <Panel title="Doanh thu theo Danh mục sản phẩm" code="CH-B2C-04" isEmpty={data.byCategory.length === 0}>
-          <SimpleBar
-            rows={data.byCategory}
-            unit="đ"
-            total={data.revenue}
-            selected={sel["category"]}
-            onSelect={(name) => toggle("category", name)}
-            color={categoryColor}
-          />
+      <Panel
+        title="Cơ cấu doanh thu theo Tháng, Tuần & Thứ"
+        subtitle="Bấm vào tháng để bung/gập các tuần trong tháng (Tuần 1 = ngày 1–7, Tuần 2 = 8–14…)"
+        code="CH-B2C-05"
+        isEmpty={data.monthWeekMatrix.length === 0}
+      >
+        <div className="overflow-x-auto">
+          <table className="w-full text-xs">
+            <thead>
+              <tr className="text-muted-foreground">
+                <th className="px-2 py-1 text-left font-medium">Tháng / Tuần</th>
+                {WEEKDAY_ORDER.map((w) => (
+                  <th key={w} className="px-2 py-1 text-right font-medium">
+                    {w}
+                  </th>
+                ))}
+                <th className="px-2 py-1 text-right font-medium">Tổng</th>
+              </tr>
+            </thead>
+            <tbody>
+              {data.monthWeekMatrix.map((m) => {
+                const open = openMonths[m.monthKey] ?? false;
+                const tint = (v: number) =>
+                  v > 0
+                    ? `color-mix(in oklab, var(--primary) ${Math.round((v / data.monthWeekMax) * 70) + 8}%, transparent)`
+                    : undefined;
+                return (
+                  <Fragment key={m.monthKey}>
+                    <tr
+                      className="cursor-pointer border-t border-border/60 font-semibold hover:bg-secondary/60"
+                      onClick={() => setOpenMonths((s) => ({ ...s, [m.monthKey]: !open }))}
+                    >
+                      <td className="px-2 py-1 whitespace-nowrap">
+                        <span className="inline-block w-3 text-muted-foreground">{open ? "▾" : "▸"}</span> {m.month}
+                      </td>
+                      {m.monthCells.map((c) => (
+                        <td
+                          key={c.weekday}
+                          title={`${m.month} · ${c.weekday}: ${formatCurrency(c.value)}`}
+                          className="px-2 py-1 text-right tabular-nums"
+                          style={{ background: tint(c.value) }}
+                        >
+                          {c.value > 0 ? formatShort(c.value) : "—"}
+                        </td>
+                      ))}
+                      <td className="px-2 py-1 text-right tabular-nums">{formatShort(m.total)}</td>
+                    </tr>
+                    {open &&
+                      m.weeks.map((w) => (
+                        <tr key={`${m.monthKey}-${w.weekLabel}`} className="text-muted-foreground">
+                          <td className="px-2 py-1 pl-7 whitespace-nowrap">{w.weekLabel}</td>
+                          {w.cells.map((c) => (
+                            <td
+                              key={c.weekday}
+                              title={`${m.month} · ${w.weekLabel} · ${c.weekday}: ${formatCurrency(c.value)}`}
+                              className="px-2 py-1 text-right tabular-nums"
+                              style={{ background: tint(c.value) }}
+                            >
+                              {c.value > 0 ? formatShort(c.value) : "—"}
+                            </td>
+                          ))}
+                          <td className="px-2 py-1 text-right font-medium tabular-nums">{formatShort(w.total)}</td>
+                        </tr>
+                      ))}
+                  </Fragment>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      </Panel>
+
+      <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
+        <Panel title="Doanh thu theo nguồn đơn hàng" code="CH-B2C-06" headerClassName="min-h-[64px]" isEmpty={data.bySource.length === 0}>
+          <ResponsiveContainer width="100%" height={230}>
+            <PieChart>
+              <Pie
+                data={data.bySource}
+                dataKey="value"
+                nameKey="name"
+                innerRadius="52%"
+                outerRadius="80%"
+                paddingAngle={2}
+                isAnimationActive={false}
+                labelLine={false}
+                label={renderInsideLabel}
+                cursor="pointer"
+                onClick={(d: { name?: string }) => toggle("source", d?.name)}
+              >
+                {data.bySource.map((d, i) => (
+                  <Cell key={d.name} fill={cellFill(d.name, sel["source"], stackColors(i))} />
+                ))}
+              </Pie>
+
+              <Tooltip
+                content={({ active, payload }) => {
+                  if (!active || !payload?.length) return null;
+                  const value = Number(payload[0]?.value ?? 0);
+                  return (
+                    <TooltipBox label={String(payload[0]?.name)}>
+                      <TooltipRow
+                        name="Doanh thu"
+                        value={value}
+                        share={data.revenue ? (value / data.revenue) * 100 : undefined}
+                      />
+                    </TooltipBox>
+                  );
+                }}
+              />
+            </PieChart>
+          </ResponsiveContainer>
+          <div className="min-h-[84px]">
+            <DonutLegend rows={data.bySource} total={data.revenue} />
+          </div>
         </Panel>
 
-        <Panel title="Số lượng theo Danh mục sản phẩm" code="CH-B2C-05" isEmpty={data.byCategoryQty.length === 0}>
-          <SimpleBar
-            rows={data.byCategoryQty}
-            unit="sản phẩm"
-            total={data.quantity}
-            selected={sel["category"]}
-            onSelect={(name) => toggle("category", name)}
-            color={categoryColor}
-          />
+        <Panel
+          title="Khách theo số lần mua (có SĐT)"
+          code="CH-B2C-07"
+          headerClassName="min-h-[64px]"
+          isEmpty={data.purchaseFreqTotal === 0}
+        >
+          <ResponsiveContainer width="100%" height={230}>
+            <PieChart>
+              <Pie
+                data={data.purchaseFreq}
+                dataKey="value"
+                nameKey="name"
+                innerRadius="52%"
+                outerRadius="80%"
+                paddingAngle={2}
+                isAnimationActive={false}
+                labelLine={false}
+                label={renderInsideLabel}
+                cursor="pointer"
+                onClick={(d: { name?: string }) => toggle("freq", d?.name)}
+              >
+                {data.purchaseFreq.map((d, i) => (
+                  <Cell key={d.name} fill={cellFill(d.name, sel["freq"], FREQ_COLORS[i % FREQ_COLORS.length]!)} />
+                ))}
+              </Pie>
+              <Tooltip
+                content={({ active, payload }) => {
+                  if (!active || !payload?.length) return null;
+                  const value = Number(payload[0]?.value ?? 0);
+                  return (
+                    <TooltipBox label={String(payload[0]?.name)}>
+                      <TooltipRow
+                        name="Số khách"
+                        value={value}
+                        unit="khách"
+                        share={data.purchaseFreqTotal ? (value / data.purchaseFreqTotal) * 100 : undefined}
+                      />
+                    </TooltipBox>
+                  );
+                }}
+              />
+            </PieChart>
+          </ResponsiveContainer>
+          <div className="min-h-[84px]">
+          <ul className="mt-2 grid gap-1.5">
+            {data.purchaseFreq.map((r, i) => (
+              <li
+                key={r.name}
+                className={cn(
+                  "flex cursor-pointer items-center gap-2 rounded-md text-xs transition-colors hover:bg-secondary",
+                  sel["freq"] && sel["freq"] !== r.name && "opacity-45",
+                )}
+                onClick={() => toggle("freq", r.name)}
+              >
+                <span className="size-2.5 shrink-0 rounded-full" style={{ background: FREQ_COLORS[i % FREQ_COLORS.length] }} />
+                <span className="truncate text-muted-foreground">{r.name}</span>
+                <span className="ml-auto shrink-0 font-medium tabular-nums">{formatNumber(r.value)} khách</span>
+                <span className="w-14 shrink-0 text-right text-muted-foreground">
+                  {data.purchaseFreqTotal ? formatPercent((r.value / data.purchaseFreqTotal) * 100) : "—"}
+                </span>
+              </li>
+            ))}
+          </ul>
+          </div>
         </Panel>
 
+        <Panel title="Doanh thu khách hàng theo thời gian" code="CH-B2C-08" headerClassName="min-h-[64px]" isEmpty={data.buckets.length === 0}>
+          <CustomerTimelineChart mode="revenue" rows={data.rows} buckets={data.buckets} timeUnit={filters.timeUnit} firstOrderByPhone={data.firstOrderByPhone} />
+        </Panel>
+
+        <Panel title="Số lượng khách hàng theo thời gian" code="CH-B2C-09" headerClassName="min-h-[64px]" isEmpty={data.buckets.length === 0}>
+          <CustomerTimelineChart mode="customers" rows={data.rows} buckets={data.buckets} timeUnit={filters.timeUnit} firstOrderByPhone={data.firstOrderByPhone} />
+        </Panel>
+      </div>
+
+      <Panel title="🚩 Chỉ số nổi bật" isEmpty={data.insights.length === 0}>
+        <InsightList items={data.insights} />
+      </Panel>
+
+      <FactTable
+        title="Bảng chi tiết sản phẩm bán ra"
+        subtitle={
+          selectedPhone
+            ? `Đang lọc theo khách hàng ${selectedCustomer?.name ?? selectedPhone} (${selectedPhone})`
+            : "Chọn cột hiển thị và xuất dữ liệu"
+        }
+        columns={columns}
+        rows={data.detail}
+        fileName="b2c-chi-tiet-san-pham"
+      />
+
+      <SectionHeader title="Phân tích bổ sung" subtitle="Nhân viên phụ trách, cơ cấu khách theo đơn hàng và khuyến mãi" />
+
+      <div className="grid gap-4 xl:grid-cols-2">
         <Panel
           title="Doanh thu & Số lượng theo Nhân viên phụ trách"
           subtitle="Cột = Doanh thu, đường = Số lượng (SP/Đơn hàng theo toggle). Top 5 + Nhân viên khác."
@@ -1179,9 +1369,7 @@ export function B2CPage() {
         >
           <StaffRevenueQtyChart staffChart={data.staffChart} sel={sel} toggle={toggle} />
         </Panel>
-      </div>
 
-      <div className="grid gap-4 xl:grid-cols-3">
         <Panel
           title="Cơ cấu khách hàng theo đơn hàng"
           subtitle="Vòng ngoài: Có SĐT/Không có SĐT · Vòng trong: trong nhóm Có SĐT — Khách mới/Khách quay lại"
@@ -1246,128 +1434,7 @@ export function B2CPage() {
             ))}
           </ul>
         </Panel>
-
-        <Panel
-          title="Cơ cấu khách theo số lần mua"
-          subtitle="Khách có SĐT, chia theo số đơn trong kỳ: 1 / 2 / 3+ đơn"
-          code="CH-B2C-10"
-          isEmpty={data.purchaseFreqTotal === 0}
-        >
-          <ResponsiveContainer width="100%" height={280}>
-            <PieChart>
-              <Pie
-                data={data.purchaseFreq}
-                dataKey="value"
-                nameKey="name"
-                innerRadius="52%"
-                outerRadius="80%"
-                paddingAngle={2}
-                isAnimationActive={false}
-                labelLine={false}
-                label={renderInsideLabel}
-                cursor="pointer"
-                onClick={(d: { name?: string }) => toggle("freq", d?.name)}
-              >
-                {data.purchaseFreq.map((d, i) => (
-                  <Cell key={d.name} fill={cellFill(d.name, sel["freq"], FREQ_COLORS[i % FREQ_COLORS.length]!)} />
-                ))}
-              </Pie>
-              <Tooltip
-                content={({ active, payload }) => {
-                  if (!active || !payload?.length) return null;
-                  const value = Number(payload[0]?.value ?? 0);
-                  return (
-                    <TooltipBox label={String(payload[0]?.name)}>
-                      <TooltipRow
-                        name="Số khách"
-                        value={value}
-                        unit="khách"
-                        share={data.purchaseFreqTotal ? (value / data.purchaseFreqTotal) * 100 : undefined}
-                      />
-                    </TooltipBox>
-                  );
-                }}
-              />
-            </PieChart>
-          </ResponsiveContainer>
-          <ul className="mt-2 grid gap-1.5">
-            {data.purchaseFreq.map((r, i) => (
-              <li
-                key={r.name}
-                className={cn(
-                  "flex cursor-pointer items-center gap-2 rounded-md px-1 py-0.5 text-xs transition-colors hover:bg-secondary",
-                  sel["freq"] && sel["freq"] !== r.name && "opacity-45",
-                )}
-                onClick={() => toggle("freq", r.name)}
-              >
-                <span className="size-2.5 shrink-0 rounded-full" style={{ background: FREQ_COLORS[i % FREQ_COLORS.length] }} />
-                <span className="truncate text-muted-foreground">{r.name}</span>
-                <span className="ml-auto shrink-0 font-medium tabular-nums">{formatNumber(r.value)} khách</span>
-                <span className="w-14 shrink-0 text-right text-muted-foreground">
-                  {data.purchaseFreqTotal ? formatPercent((r.value / data.purchaseFreqTotal) * 100) : "—"}
-                </span>
-              </li>
-            ))}
-          </ul>
-        </Panel>
-
-        <Panel title="Doanh thu theo nguồn đơn hàng" code="CH-B2C-03" isEmpty={data.bySource.length === 0}>
-          <ResponsiveContainer width="100%" height={280}>
-            <PieChart>
-              <Pie
-                data={data.bySource}
-                dataKey="value"
-                nameKey="name"
-                innerRadius="52%"
-                outerRadius="80%"
-                paddingAngle={2}
-                isAnimationActive={false}
-                labelLine={false}
-                label={renderInsideLabel}
-                cursor="pointer"
-                onClick={(d: { name?: string }) => toggle("source", d?.name)}
-              >
-                {data.bySource.map((d, i) => (
-                  <Cell key={d.name} fill={cellFill(d.name, sel["source"], stackColors(i))} />
-                ))}
-              </Pie>
-
-              <Tooltip
-                content={({ active, payload }) => {
-                  if (!active || !payload?.length) return null;
-                  const value = Number(payload[0]?.value ?? 0);
-                  return (
-                    <TooltipBox label={String(payload[0]?.name)}>
-                      <TooltipRow
-                        name="Doanh thu"
-                        value={value}
-                        share={data.revenue ? (value / data.revenue) * 100 : undefined}
-                      />
-                    </TooltipBox>
-                  );
-                }}
-              />
-            </PieChart>
-          </ResponsiveContainer>
-          <DonutLegend rows={data.bySource} total={data.revenue} />
-        </Panel>
       </div>
-
-      <SectionHeader title="Khách hàng" subtitle="Ai đang mua, giá trị mang lại và những đơn chưa xác định được khách" icon={<Users className="size-4" />} />
-
-      {/* Top 10 khách hàng: tạm ẩn theo yêu cầu, giữ nguyên code để dùng lại sau này. */}
-      {false && (
-        <div className="grid gap-4 xl:grid-cols-2">
-          <Panel
-            title="Top 10 khách hàng"
-            subtitle="Toggle đổi tiêu chí xếp hạng — bấm vào cột để lọc chéo toàn trang theo khách"
-            code="CH-B2C-07"
-            isEmpty={data.allCustomers.length === 0}
-          >
-            <TopCustomersChart customers={data.allCustomers} selectedPhone={selectedPhone} onSelect={(phone) => toggle("phone", phone)} />
-          </Panel>
-        </div>
-      )}
 
       <SectionHeader
         title="Khuyến mãi"
@@ -1572,88 +1639,6 @@ export function B2CPage() {
         <PromoTable rows={data.promoList} selected={sel["promo"]} onSelect={(name) => toggle("promo", name)} />
       </Panel>
 
-      <FactTable
-        title="Bảng chi tiết sản phẩm bán ra"
-        subtitle={
-          selectedPhone
-            ? `Đang lọc theo khách hàng ${selectedCustomer?.name ?? selectedPhone} (${selectedPhone})`
-            : "Chọn cột hiển thị và xuất dữ liệu"
-        }
-        columns={columns}
-        rows={data.detail}
-        fileName="b2c-chi-tiet-san-pham"
-      />
-      <Panel
-        title="Cơ cấu doanh thu theo Tháng, Tuần & Thứ"
-        subtitle="Bấm vào tháng để bung/gập các tuần trong tháng (Tuần 1 = ngày 1–7, Tuần 2 = 8–14…)"
-        code="CH-B2C-12"
-        isEmpty={data.monthWeekMatrix.length === 0}
-      >
-        <div className="overflow-x-auto">
-          <table className="w-full text-xs">
-            <thead>
-              <tr className="text-muted-foreground">
-                <th className="px-2 py-1 text-left font-medium">Tháng / Tuần</th>
-                {WEEKDAY_ORDER.map((w) => (
-                  <th key={w} className="px-2 py-1 text-right font-medium">
-                    {w}
-                  </th>
-                ))}
-                <th className="px-2 py-1 text-right font-medium">Tổng</th>
-              </tr>
-            </thead>
-            <tbody>
-              {data.monthWeekMatrix.map((m) => {
-                const open = openMonths[m.monthKey] ?? false;
-                const tint = (v: number) =>
-                  v > 0
-                    ? `color-mix(in oklab, var(--primary) ${Math.round((v / data.monthWeekMax) * 70) + 8}%, transparent)`
-                    : undefined;
-                return (
-                  <Fragment key={m.monthKey}>
-                    <tr
-                      className="cursor-pointer border-t border-border/60 font-semibold hover:bg-secondary/60"
-                      onClick={() => setOpenMonths((s) => ({ ...s, [m.monthKey]: !open }))}
-                    >
-                      <td className="px-2 py-1 whitespace-nowrap">
-                        <span className="inline-block w-3 text-muted-foreground">{open ? "▾" : "▸"}</span> {m.month}
-                      </td>
-                      {m.monthCells.map((c) => (
-                        <td
-                          key={c.weekday}
-                          title={`${m.month} · ${c.weekday}: ${formatCurrency(c.value)}`}
-                          className="px-2 py-1 text-right tabular-nums"
-                          style={{ background: tint(c.value) }}
-                        >
-                          {c.value > 0 ? formatShort(c.value) : "—"}
-                        </td>
-                      ))}
-                      <td className="px-2 py-1 text-right tabular-nums">{formatShort(m.total)}</td>
-                    </tr>
-                    {open &&
-                      m.weeks.map((w) => (
-                        <tr key={`${m.monthKey}-${w.weekLabel}`} className="text-muted-foreground">
-                          <td className="px-2 py-1 pl-7 whitespace-nowrap">{w.weekLabel}</td>
-                          {w.cells.map((c) => (
-                            <td
-                              key={c.weekday}
-                              title={`${m.month} · ${w.weekLabel} · ${c.weekday}: ${formatCurrency(c.value)}`}
-                              className="px-2 py-1 text-right tabular-nums"
-                              style={{ background: tint(c.value) }}
-                            >
-                              {c.value > 0 ? formatShort(c.value) : "—"}
-                            </td>
-                          ))}
-                          <td className="px-2 py-1 text-right font-medium tabular-nums">{formatShort(w.total)}</td>
-                        </tr>
-                      ))}
-                  </Fragment>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
-      </Panel>
 
       <CustomChartsSection dataset="b2c" />
     </DashboardShell>
@@ -1740,3 +1725,86 @@ function SimpleBar({
   );
 }
 
+
+function CustomerTimelineChart({
+  mode,
+  rows,
+  buckets,
+  timeUnit,
+  firstOrderByPhone,
+}: {
+  mode: "revenue" | "customers";
+  rows: B2CRow[];
+  buckets: string[];
+  timeUnit: TimeUnit;
+  firstOrderByPhone: Map<string, string>;
+}) {
+  const series = useMemo(() => {
+    const ordersPerPhone = new Map<string, Set<string>>();
+    for (const r of rows) {
+      if (!r.phone) continue;
+      const s = ordersPerPhone.get(r.phone) ?? new Set<string>();
+      s.add(r.orderCode);
+      ordersPerPhone.set(r.phone, s);
+    }
+    return buckets.map((b) => {
+      const inB = rows.filter((r) => r.phone && bucketOf(r.date, timeUnit) === b);
+      if (mode === "revenue") {
+        let a = 0;
+        let c = 0;
+        for (const r of inB) {
+          if (firstOrderByPhone.get(r.phone as string) === r.orderCode) a += r.revenue;
+          else c += r.revenue;
+        }
+        return { name: bucketLabel(b, timeUnit), a, c, total: a + c };
+      }
+      const phones = new Set(inB.map((r) => r.phone as string));
+      let a = 0;
+      let c = 0;
+      phones.forEach((ph) => {
+        if ((ordersPerPhone.get(ph)?.size ?? 0) >= 2) c += 1;
+        else a += 1;
+      });
+      return { name: bucketLabel(b, timeUnit), a, c, total: phones.size };
+    });
+  }, [mode, rows, buckets, timeUnit, firstOrderByPhone]);
+  const [nameA, nameC] = mode === "revenue" ? ["Khách mới", "Khách quay lại"] : ["Mua một lần", "Mua nhiều lần"];
+  const unit = mode === "revenue" ? "đ" : "khách";
+  return (
+    <>
+    <ResponsiveContainer width="100%" height={230}>
+      <ComposedChart data={series} margin={{ top: 16, right: 8, left: 0, bottom: 0 }}>
+        <CartesianGrid strokeDasharray="3 3" stroke={CHART_COLORS.grid} vertical={false} />
+        <XAxis dataKey="name" {...axisProps} />
+        <YAxis {...axisProps} width={44} tickFormatter={mode === "revenue" ? shortLabel : (v: number) => formatNumber(v)} />
+        <Tooltip
+          content={({ active, payload, label }) =>
+            active && payload?.length ? (
+              <TooltipBox label={String(label)}>
+                <TooltipRow color={CHART_COLORS.dark} name={nameA} value={payload[0]?.payload?.a ?? 0} unit={unit} />
+                <TooltipRow color={CHART_COLORS.support} name={nameC} value={payload[0]?.payload?.c ?? 0} unit={unit} />
+                <TooltipRow color={CHART_COLORS.danger} name="Tổng" value={payload[0]?.payload?.total ?? 0} unit={unit} />
+              </TooltipBox>
+            ) : null
+          }
+        />
+        <Bar dataKey="a" stackId="s" name={nameA} fill={CHART_COLORS.dark} />
+        <Bar dataKey="c" stackId="s" name={nameC} fill={CHART_COLORS.support} />
+        <Line dataKey="total" name={mode === "revenue" ? "Tổng" : "Tổng khách"} stroke={CHART_COLORS.danger} strokeWidth={2} dot={{ r: 3 }} />
+      </ComposedChart>
+    </ResponsiveContainer>
+    <ul className="mt-2 grid min-h-[84px] content-start gap-1.5">
+      {[
+        { n: nameA, c: CHART_COLORS.dark, line: false },
+        { n: nameC, c: CHART_COLORS.support, line: false },
+        { n: mode === "revenue" ? "Tổng" : "Tổng khách", c: CHART_COLORS.danger, line: true },
+      ].map((x) => (
+        <li key={x.n} className="flex items-center gap-2 text-xs">
+          <span className={x.line ? "h-0.5 w-2.5 shrink-0 rounded" : "size-2.5 shrink-0 rounded-sm"} style={{ background: x.c }} />
+          <span className="truncate text-muted-foreground">{x.n}</span>
+        </li>
+      ))}
+    </ul>
+    </>
+  );
+}

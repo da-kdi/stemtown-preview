@@ -36,7 +36,7 @@ import { InsightList, Panel } from "@/features/stemtown/components/panel";
 import { DashboardShell } from "@/features/stemtown/components/shell";
 import { ImportDataBar } from "@/features/stemtown/components/import-data";
 import { loadImportedB2B } from "@/features/stemtown/lib/b2b-import";
-import { TourSection } from "@/features/stemtown/views/b2b-tours";
+import { TourSection, TourTableView } from "@/features/stemtown/views/b2b-tours";
 import {
   b2bBranchOptions,
   bucketLabel,
@@ -135,7 +135,10 @@ const segmentCellFill = (name: string, selected: string | null | undefined) =>
       : COMPANY_COLOR
     : cellFill(name, selected, CHART_COLORS.primary);
 
-export function B2BPage() {
+
+export type B2BSection = "acceptance" | "tours";
+
+export function B2BPage({ section = "acceptance" }: { section?: B2BSection } = {}) {
   const [filters, setFilters] = useState<Filters>({ ...defaultFilters, model: "b2b" });
   const { sel, toggle, clearAll, chips } = useCrossFilter(CROSS_LABELS);
   const school = sel["school"] ?? null;
@@ -484,12 +487,35 @@ export function B2BPage() {
     (b.experienceDate || "").localeCompare(a.experienceDate || ""),
   );
 
+  const byExpDay = useMemo(() => {
+    const mp = new Map<string, { students: number; gross: number }>();
+    for (const r of data.rows) {
+      const day = r.experienceDate || r.date;
+      if (!day) continue;
+      const c = mp.get(day) ?? { students: 0, gross: 0 };
+      c.students += r.students;
+      c.gross += r.revenueGross;
+      mp.set(day, c);
+    }
+    return Array.from(mp.entries())
+      .sort(([a], [b]) => a.localeCompare(b))
+      .map(([d, v]) => ({ name: `${d.slice(8, 10)}/${d.slice(5, 7)}`, ...v }));
+  }, [data.rows]);
+
   return (
     <DashboardShell
-      title="B2B - Khách đoàn"
-      description="Doanh thu trường học từ biên bản nghiệm thu hợp lệ (trạng thái 4–9)."
-      tableView={<DataTableView columns={columns} rows={sortedRows} fileName="b2b-bien-ban-nghiem-thu" />}
+      title={section === "tours" ? "B2B - Lịch tour" : "B2B - Nghiệm thu"}
+      description={section === "tours" ? "" : "Doanh thu trường học từ biên bản nghiệm thu hợp lệ (trạng thái 4–9)."}
+      tableView={
+        section === "tours" ? (
+          <TourTableView linkIds={linkIds} />
+        ) : (
+          <DataTableView columns={columns} rows={sortedRows} fileName="b2b-bien-ban-nghiem-thu" />
+        )
+      }
     >
+      {section === "acceptance" && (
+      <>
       <ImportDataBar onImported={applyRows} imported={imported} />
 
       <FilterBar
@@ -502,99 +528,120 @@ export function B2BPage() {
         onClearCrossFilter={clearAll}
       />
 
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-[repeat(3,minmax(0,1fr))_minmax(0,1.6fr)]">
         <KpiCard
-          label="Doanh thu B2B (Gross)"
-          numeric={data.grossTotal}
-          format={formatCurrency}
-          change={null}
-          subtitle={"\n"}
-          icon={<Banknote className="size-4" />}
-          subMetrics={[targetSubMetric(data.grossTotal, data.targetB2B)]}
-        />
-        <KpiCard
-          label="Doanh thu B2B (Net)"
+          label="Doanh thu & Công nợ"
           numeric={data.revenue}
           format={formatCurrency}
           change={null}
-          subtitle={"\n"}
+          subtitle="Tổng dự thu (Net)"
           icon={<Wallet className="size-4" />}
-          subMetrics={[targetSubMetric(data.revenue, data.targetB2B)]}
-        />
-        <KpiCard
-          label="Tổng CK"
-          numeric={data.tongCKTotal}
-          format={formatCurrency}
-          change={null}
-          subtitle={"\n"}
-          icon={<Tag className="size-4" />}
           subMetrics={[
-            {
-              label: "% so với Doanh thu Gross",
-              value: data.grossTotal ? formatPercent((data.tongCKTotal / data.grossTotal) * 100) : "—",
-            },
-            {
-              label: "% so với Doanh thu Net",
-              value: data.revenue ? formatPercent((data.tongCKTotal / data.revenue) * 100) : "—",
-            },
+            targetSubMetric(data.revenue, data.targetB2B),
+            { label: "Tổng thực thu", value: formatCurrency(Math.max(0, data.revenue - data.debt)) },
+            { label: "Công nợ", value: formatCurrency(data.debt), valueStyle: { color: "var(--destructive)" } },
           ]}
         />
         <KpiCard
-          label="Công nợ"
-          numeric={data.debt}
-          format={formatCurrency}
-          change={null}
-          subtitle={data.revenue ? `${formatPercent((data.debt / data.revenue) * 100)} so với Doanh thu Net` : "\n"}
-          icon={<AlertTriangle className="size-4" />}
-          valueClassName="text-destructive"
-        />
-        <KpiCard
-          label="Số khách hàng"
+          label="Quy mô khách hàng"
           numeric={data.entitySummary.reduce((s, d) => s + d.value, 0)}
           format={(n) => formatNumber(Math.round(n))}
           unit="khách hàng"
           change={null}
-          subMetrics={data.entitySummary.map((d) => ({
-            label: d.name,
-            value: formatNumber(d.value),
-            valueStyle: d.name === "Công ty" ? { color: COMPANY_COLOR } : undefined,
-          }))}
           icon={<Building2 className="size-4" />}
-        />
-        <KpiCard
-          label="Số biên bản nghiệm thu"
-          numeric={data.rows.length}
-          format={(n) => formatNumber(Math.round(n))}
-          unit="biên bản"
-          change={null}
-          icon={<FileCheck2 className="size-4" />}
-        />
-        <KpiCard
-          label="Số học sinh tham gia"
-          numeric={data.students}
-          format={(n) => formatNumber(Math.round(n))}
-          unit="học sinh"
-          change={null}
-          subtitle={"\n"}
-          icon={<GraduationCap className="size-4" />}
           subMetrics={[
+            ...data.entitySummary.map((d) => ({
+              label: d.name,
+              value: formatNumber(d.value),
+              valueStyle: d.name === "Công ty" ? { color: COMPANY_COLOR } : undefined,
+            })),
+            { label: "Số học sinh tham gia", value: `${formatNumber(data.students)} học sinh` },
             targetSubMetric(data.students, data.targetStudentsB2B, (n) => `${formatNumber(Math.round(n))} HS`),
           ]}
         />
         <KpiCard
-          label="Giá trị hợp đồng trung bình"
+          label="Giá trị bình quân"
           {...(data.avgContract === null ? { unavailable: true } : { numeric: data.avgContract, format: formatCurrency })}
           change={null}
-          subtitle={`${formatNumber(data.contracts)} hợp đồng`}
+          subtitle={`Bình quân trên Hợp đồng (${formatNumber(data.contracts)} hợp đồng)`}
           icon={<Users className="size-4" />}
+          subMetrics={[
+            {
+              label: "Bình quân trên học sinh",
+              value: data.students ? formatCurrency(data.revenue / data.students) : "—",
+            },
+          ]}
         />
+        <Panel
+          title="Top 10 khách hàng chi tiêu nhiều nhất"
+          subtitle="Bấm vào khách hàng để lọc chéo toàn trang"
+          code="CH-B2B-01"
+          isEmpty={data.byCustomer.length === 0}
+        >
+          <ResponsiveContainer width="100%" height={Math.max(300, data.byCustomer.length * 30 + 40)}>
+            <BarChart data={data.byCustomer} layout="vertical" margin={{ top: 8, right: 64, left: 8, bottom: 0 }}>
+              <CartesianGrid strokeDasharray="3 3" stroke={CHART_COLORS.grid} horizontal={false} />
+              <XAxis type="number" {...axisProps} tickFormatter={shortLabel} />
+              <YAxis
+                type="category"
+                dataKey="name"
+                {...axisProps}
+                width={200}
+                interval={0}
+              />
+              <Tooltip
+                cursor={{ fill: "var(--secondary)" }}
+                content={({ active, payload, label }) => {
+                  if (!active || !payload?.length) return null;
+                  const row = payload[0]?.payload as { value: number; hopDong: number; nghiemThu: number };
+                  return (
+                    <TooltipBox label={String(label)}>
+                      <TooltipRow
+                        name="Doanh thu"
+                        value={row.value}
+                        share={data.revenue ? (row.value / data.revenue) * 100 : undefined}
+                      />
+                      <TooltipRow name="Số HS hợp đồng" value={row.hopDong} unit="học sinh" />
+                      <TooltipRow name="Số HS nghiệm thu" value={row.nghiemThu} unit="học sinh" />
+                    </TooltipBox>
+                  );
+                }}
+              />
+              <Bar
+                dataKey="value"
+                radius={[0, 4, 4, 0]}
+                cursor="pointer"
+                onClick={(d: { name?: string }) => toggle("customer", d?.name)}
+              >
+                {data.byCustomer.map((d) => (
+                  <Cell
+                    key={d.name}
+                    fill={
+                      d.segment === "Công ty"
+                        ? sel["customer"] && sel["customer"] !== d.name
+                          ? "var(--brand-support)"
+                          : COMPANY_COLOR
+                        : cellFill(d.name, sel["customer"], CHART_COLORS.primary)
+                    }
+                  />
+                ))}
+                <LabelList
+                  dataKey="value"
+                  position="right"
+                  formatter={(v: number) => formatShort(v)}
+                  style={{ fontSize: 10, fill: CHART_COLORS.axis }}
+                />
+              </Bar>
+            </BarChart>
+          </ResponsiveContainer>
+        </Panel>
       </div>
 
       <div className="grid gap-4 xl:grid-cols-2">
         <Panel
           title="Doanh thu B2B theo thời gian"
           subtitle={"\n"}
-          code="CH-B2B-01"
+          code="CH-B2B-02"
           isEmpty={data.timeline.length === 0}
           action={<CompareToggle unit={filters.timeUnit} mode={compare} onChange={setCompareMode} />}
         >
@@ -672,7 +719,7 @@ export function B2BPage() {
         <Panel
           title="Số lượng HS nghiệm thu vs Hợp đồng"
           subtitle={"\n"}
-          code="CH-B2B-02"
+          code="CH-B2B-03"
           isEmpty={data.hsTimeline.length === 0}
         >
           <ResponsiveContainer width="100%" height={320}>
@@ -724,8 +771,37 @@ export function B2BPage() {
         </Panel>
       </div>
 
-      <div className="grid gap-4 xl:grid-cols-2">
-        <Panel title="Doanh thu theo khu vực" code="CH-B2B-03" isEmpty={data.byBranch.length === 0}>
+      <Panel
+        title="Thống kê theo ngày trải nghiệm thực tế"
+        subtitle="Số học sinh và doanh thu Gross theo ngày trải nghiệm của từng biên bản nghiệm thu"
+        code="CH-B2B-11"
+        isEmpty={byExpDay.length === 0}
+      >
+        <ResponsiveContainer width="100%" height={300}>
+          <ComposedChart data={byExpDay} margin={{ top: 16, right: 8, left: 0, bottom: 0 }}>
+            <CartesianGrid strokeDasharray="3 3" stroke={CHART_COLORS.grid} vertical={false} />
+            <XAxis dataKey="name" {...axisProps} />
+            <YAxis yAxisId="hs" {...axisProps} width={44} />
+            <YAxis yAxisId="rev" orientation="right" {...axisProps} width={56} tickFormatter={(v: number) => formatShort(v)} />
+            <Tooltip
+              content={({ active, payload, label }) =>
+                active && payload?.length ? (
+                  <TooltipBox label={String(label)}>
+                    <TooltipRow color={CHART_COLORS.primary} name="Số học sinh" value={payload[0]?.payload?.students ?? 0} unit="HS" />
+                    <TooltipRow color={CHART_COLORS.accent} name="Doanh thu Gross" value={payload[0]?.payload?.gross ?? 0} />
+                  </TooltipBox>
+                ) : null
+              }
+            />
+            <Legend />
+            <Bar yAxisId="hs" dataKey="students" name="Số học sinh" fill={CHART_COLORS.primary} radius={[4, 4, 0, 0]} />
+            <Line yAxisId="rev" dataKey="gross" name="Doanh thu Gross" stroke={CHART_COLORS.accent} strokeWidth={2} dot={{ r: 3 }} />
+          </ComposedChart>
+        </ResponsiveContainer>
+      </Panel>
+
+      <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-5">
+        <Panel title="Doanh thu theo khu vực" code="CH-B2B-04" isEmpty={data.byBranch.length === 0}>
           <ResponsiveContainer width="100%" height={220}>
             <PieChart>
               <Pie
@@ -775,7 +851,7 @@ export function B2BPage() {
         <Panel
           title="Số lượng Cty & Trường"
           subtitle="Số khách hàng duy nhất theo nhóm, kèm tổng số HS trải nghiệm"
-          code="CH-B2B-04"
+          code="CH-B2B-05"
           isEmpty={data.entitySummary.every((d) => d.value === 0)}
         >
           <ResponsiveContainer width="100%" height={220}>
@@ -831,10 +907,8 @@ export function B2BPage() {
             ))}
           </ul>
         </Panel>
-      </div>
 
-      <div className="grid gap-4 xl:grid-cols-2">
-        <Panel title="Doanh thu theo cấp học" subtitle={"\n"} code="CH-B2B-05" isEmpty={data.bySegment.length === 0}>
+        <Panel title="Doanh thu theo cấp học" subtitle={"\n"} code="CH-B2B-06" isEmpty={data.bySegment.length === 0}>
           <ResponsiveContainer width="100%" height={220}>
             <BarChart
               data={data.bySegment}
@@ -886,13 +960,61 @@ export function B2BPage() {
         </Panel>
 
         <Panel
+          title="Đơn giá học sinh theo phân khúc"
+          subtitle="Thống kê theo số Hợp đồng và BBNT"
+          code="CH-B2B-07"
+          isEmpty={data.priceBands.every((b) => b.bienBan === 0 && b.hopDong === 0)}
+        >
+          <ResponsiveContainer width="100%" height={Math.max(300, data.byCustomer.length * 30 + 40)}>
+            <BarChart
+              data={data.priceBands}
+              margin={{ top: 16, right: 8, left: 0, bottom: 0 }}
+              onClick={(e: { activePayload?: { payload?: { name?: string } }[] }) =>
+                toggle("band", e?.activePayload?.[0]?.payload?.name)
+              }
+              style={{ cursor: "pointer" }}
+            >
+              <CartesianGrid strokeDasharray="3 3" stroke={CHART_COLORS.grid} vertical={false} />
+              <XAxis dataKey="name" {...axisProps} />
+              <YAxis {...axisProps} width={40} />
+              <Tooltip
+                cursor={{ fill: "var(--secondary)" }}
+                content={({ active, payload, label }) => {
+                  if (!active || !payload?.length) return null;
+                  const row = payload[0]?.payload as { bienBan: number; hopDong: number };
+                  return (
+                    <TooltipBox label={String(label)}>
+                      <TooltipRow color={CHART_COLORS.primary} name="Số BBNT" value={row.bienBan} unit="biên bản" />
+                      <TooltipRow color={CHART_COLORS.dark} name="Số Hợp đồng" value={row.hopDong} unit="hợp đồng" />
+                    </TooltipBox>
+                  );
+                }}
+              />
+              <Legend wrapperStyle={{ fontSize: 11 }} />
+              <Bar dataKey="bienBan" name="Số BBNT" radius={[4, 4, 0, 0]} cursor="pointer">
+                {data.priceBands.map((d) => (
+                  <Cell key={d.name} fill={cellFill(d.name, sel["band"], CHART_COLORS.primary)} />
+                ))}
+                <LabelList dataKey="bienBan" position="top" style={{ fontSize: 10, fill: CHART_COLORS.axis }} />
+              </Bar>
+              <Bar dataKey="hopDong" name="Số Hợp đồng" radius={[4, 4, 0, 0]} cursor="pointer">
+                {data.priceBands.map((d) => (
+                  <Cell key={d.name} fill={cellFill(d.name, sel["band"], CHART_COLORS.dark)} />
+                ))}
+                <LabelList dataKey="hopDong" position="top" style={{ fontSize: 10, fill: CHART_COLORS.axis }} />
+              </Bar>
+            </BarChart>
+          </ResponsiveContainer>
+        </Panel>
+
+        <Panel
           title="Tỷ lệ thu hồi công nợ B2B"
           subtitle={
             data.recoveryRate === null
               ? "Chưa đủ dữ liệu để tính chỉ số này."
               : `Thu hồi ${formatPercent(data.recoveryRate)} · Thực thu ${formatShort(data.collectedTotal)} · Công nợ ${formatShort(data.debt)}`
           }
-          code="CH-B2B-06"
+          code="CH-B2B-08"
           isEmpty={data.recovery.length === 0}
         >
           <ResponsiveContainer width="100%" height={Math.min(180, Math.max(140, data.recovery.length * 26 + 34))}>
@@ -946,265 +1068,10 @@ export function B2BPage() {
         </Panel>
       </div>
 
-      <div className="grid gap-4 xl:grid-cols-2">
-        <Panel
-          title="Top 10 khách hàng chi tiêu nhiều nhất"
-          subtitle="Bấm vào khách hàng để lọc chéo toàn trang"
-          code="CH-B2B-07"
-          isEmpty={data.byCustomer.length === 0}
-        >
-          <ResponsiveContainer width="100%" height={Math.max(360, data.byCustomer.length * 38 + 40)}>
-            <BarChart data={data.byCustomer} layout="vertical" margin={{ top: 8, right: 64, left: 8, bottom: 0 }}>
-              <CartesianGrid strokeDasharray="3 3" stroke={CHART_COLORS.grid} horizontal={false} />
-              <XAxis type="number" {...axisProps} tickFormatter={shortLabel} />
-              <YAxis
-                type="category"
-                dataKey="name"
-                {...axisProps}
-                width={200}
-                interval={0}
-              />
-              <Tooltip
-                cursor={{ fill: "var(--secondary)" }}
-                content={({ active, payload, label }) => {
-                  if (!active || !payload?.length) return null;
-                  const row = payload[0]?.payload as { value: number; hopDong: number; nghiemThu: number };
-                  return (
-                    <TooltipBox label={String(label)}>
-                      <TooltipRow
-                        name="Doanh thu"
-                        value={row.value}
-                        share={data.revenue ? (row.value / data.revenue) * 100 : undefined}
-                      />
-                      <TooltipRow name="Số HS hợp đồng" value={row.hopDong} unit="học sinh" />
-                      <TooltipRow name="Số HS nghiệm thu" value={row.nghiemThu} unit="học sinh" />
-                    </TooltipBox>
-                  );
-                }}
-              />
-              <Bar
-                dataKey="value"
-                radius={[0, 4, 4, 0]}
-                cursor="pointer"
-                onClick={(d: { name?: string }) => toggle("customer", d?.name)}
-              >
-                {data.byCustomer.map((d) => (
-                  <Cell
-                    key={d.name}
-                    fill={
-                      d.segment === "Công ty"
-                        ? sel["customer"] && sel["customer"] !== d.name
-                          ? "var(--brand-support)"
-                          : COMPANY_COLOR
-                        : cellFill(d.name, sel["customer"], CHART_COLORS.primary)
-                    }
-                  />
-                ))}
-                <LabelList
-                  dataKey="value"
-                  position="right"
-                  formatter={(v: number) => formatShort(v)}
-                  style={{ fontSize: 10, fill: CHART_COLORS.axis }}
-                />
-              </Bar>
-            </BarChart>
-          </ResponsiveContainer>
-        </Panel>
-
-        <Panel
-          title="Đơn giá học sinh theo phân khúc"
-          subtitle="Thống kê theo số Hợp đồng và BBNT"
-          code="CH-B2B-08"
-          isEmpty={data.priceBands.every((b) => b.bienBan === 0 && b.hopDong === 0)}
-        >
-          <ResponsiveContainer width="100%" height={Math.max(360, data.byCustomer.length * 38 + 40)}>
-            <BarChart
-              data={data.priceBands}
-              margin={{ top: 16, right: 8, left: 0, bottom: 0 }}
-              onClick={(e: { activePayload?: { payload?: { name?: string } }[] }) =>
-                toggle("band", e?.activePayload?.[0]?.payload?.name)
-              }
-              style={{ cursor: "pointer" }}
-            >
-              <CartesianGrid strokeDasharray="3 3" stroke={CHART_COLORS.grid} vertical={false} />
-              <XAxis dataKey="name" {...axisProps} />
-              <YAxis {...axisProps} width={40} />
-              <Tooltip
-                cursor={{ fill: "var(--secondary)" }}
-                content={({ active, payload, label }) => {
-                  if (!active || !payload?.length) return null;
-                  const row = payload[0]?.payload as { bienBan: number; hopDong: number };
-                  return (
-                    <TooltipBox label={String(label)}>
-                      <TooltipRow color={CHART_COLORS.primary} name="Số BBNT" value={row.bienBan} unit="biên bản" />
-                      <TooltipRow color={CHART_COLORS.dark} name="Số Hợp đồng" value={row.hopDong} unit="hợp đồng" />
-                    </TooltipBox>
-                  );
-                }}
-              />
-              <Legend wrapperStyle={{ fontSize: 11 }} />
-              <Bar dataKey="bienBan" name="Số BBNT" radius={[4, 4, 0, 0]} cursor="pointer">
-                {data.priceBands.map((d) => (
-                  <Cell key={d.name} fill={cellFill(d.name, sel["band"], CHART_COLORS.primary)} />
-                ))}
-                <LabelList dataKey="bienBan" position="top" style={{ fontSize: 10, fill: CHART_COLORS.axis }} />
-              </Bar>
-              <Bar dataKey="hopDong" name="Số Hợp đồng" radius={[4, 4, 0, 0]} cursor="pointer">
-                {data.priceBands.map((d) => (
-                  <Cell key={d.name} fill={cellFill(d.name, sel["band"], CHART_COLORS.dark)} />
-                ))}
-                <LabelList dataKey="hopDong" position="top" style={{ fontSize: 10, fill: CHART_COLORS.axis }} />
-              </Bar>
-            </BarChart>
-          </ResponsiveContainer>
-        </Panel>
-      </div>
-
-      <Panel
-        title="Khách hàng: số lần hợp tác & mức đã khai thác hợp đồng"
-        subtitle="Mỗi khách hàng (theo SchoolIDCon) đúng 1 dòng · ô năm: số hợp đồng (duy nhất) · HS thực tế · mức khai thác = HS nghiệm thu / HS ký (mỗi hợp đồng tính 1 lần) · bấm 1 dòng để lọc chéo"
-        code="CH-B2B-09"
-        isEmpty={data.heatmap.length === 0}
-      >
-        {(() => {
-          const counts = new Map<string, number>();
-          data.heatmap.forEach((d) => counts.set(d.bucket, (counts.get(d.bucket) ?? 0) + 1));
-          const list = data.heatmap
-            .filter((d) => expBucket === "all" || d.bucket === expBucket)
-            .sort((a, b) =>
-              expSort === "hd"
-                ? b.hd - a.hd || b.total - a.total
-                : expSort === "low"
-                  ? (a.pct ?? 9) - (b.pct ?? 9) || b.hd - a.hd
-                  : b.total - a.total || b.nt - a.nt,
-            );
-          const shown = expAll ? list : list.slice(0, 12);
-          const tot = list.reduce((a, d) => ({ hd: a.hd + d.hd, nt: a.nt + d.nt }), { hd: 0, nt: 0 });
-          const coBg = { background: `color-mix(in oklab, ${COMPANY_COLOR} 35%, transparent)`, fontWeight: 600 } as const;
-          const th = "border border-border/60 px-2 py-1 font-medium";
-          const chip = (on: boolean) =>
-            `rounded-full border px-2.5 py-1 transition-colors ${on ? "border-primary bg-primary/10 font-medium text-primary" : "border-border text-muted-foreground hover:bg-secondary"}`;
-          return (
-            <>
-              <div className="mb-3 flex flex-wrap items-center gap-1.5 text-xs">
-                {([{ key: "all", label: "Tất cả" }, ...EXPLOIT_BUCKETS] as { key: ExploitKey | "all"; label: string }[]).map((b) => (
-                  <button key={b.key} type="button" onClick={() => setExpBucket(b.key)} className={chip(expBucket === b.key)}>
-                    {b.label} · {formatNumber(b.key === "all" ? data.heatmap.length : (counts.get(b.key) ?? 0))}
-                  </button>
-                ))}
-                <span className="ml-2 text-muted-foreground">Sắp theo:</span>
-                {([["coop", "Số hợp đồng"], ["hd", "HS ký"], ["low", "Khai thác thấp nhất"]] as const).map(([k, l]) => (
-                  <button key={k} type="button" onClick={() => setExpSort(k)} className={chip(expSort === k)}>
-                    {l}
-                  </button>
-                ))}
-                <span className="ml-auto text-muted-foreground">
-                  {formatNumber(list.length)} khách hàng · ký {formatNumber(tot.hd)} HS · đã khai thác {formatNumber(tot.nt)} HS
-                  {tot.hd > 0 ? ` (${formatNumber(Math.round((tot.nt / tot.hd) * 100))}%)` : ""}
-                </span>
-              </div>
-              <div className="overflow-x-auto">
-                <table className="w-full border-collapse text-xs">
-                  <thead>
-                    <tr className="text-muted-foreground">
-                      <th className={`${th} text-left`}>Khách hàng</th>
-                      <th className={`${th} text-left`}>Loại</th>
-                      {data.years.map((y) => (
-                        <th key={y} className={`${th} text-center`}>
-                          {y}
-                        </th>
-                      ))}
-                      <th className={`${th} text-center`}>Tổng</th>
-                      <th className={`${th} text-right`}>HS ký</th>
-                      <th className={`${th} min-w-[220px] text-left`}>Mức đã khai thác</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {shown.map((r) => {
-                      const used = r.hd > 0 ? Math.min(r.nt, r.hd) : 0;
-                      const over = r.hd > 0 ? Math.max(r.nt - r.hd, 0) : 0;
-                      const base = Math.max(r.hd, r.nt, 1);
-                      return (
-                        <tr
-                          key={r.id}
-                          className={`cursor-pointer hover:bg-secondary/60 ${sel["schoolCon"] && sel["schoolCon"] !== r.name ? "opacity-50" : ""}`}
-                          onClick={() => toggle("schoolCon", r.name)}
-                          title={`SchoolIDCon: ${r.id}`}
-                        >
-                          <td
-                            className="max-w-[280px] truncate border border-border/60 px-2 py-1"
-                            style={sel["schoolCon"] === r.name ? { background: "var(--secondary)" } : r.segment === "Công ty" ? coBg : undefined}
-                          >
-                            {r.name}
-                          </td>
-                          <td className="border border-border/60 px-2 py-1" style={r.segment === "Công ty" ? coBg : undefined}>
-                            {r.segment}
-                          </td>
-                          {r.cells.map((c) => (
-                            <td
-                              key={c.year}
-                              title={`${r.name} · ${c.year}: ${c.count} hợp đồng, ${formatNumber(c.students)} HS thực tế`}
-                              className="border border-border/60 px-2 py-1 text-center tabular-nums"
-                              style={{
-                                background:
-                                  c.count > 0
-                                    ? `color-mix(in oklab, ${HEATMAP_BLUE} ${Math.round((c.count / data.heatMax) * 70) + 10}%, transparent)`
-                                    : undefined,
-                              }}
-                            >
-                              {c.count > 0 ? (
-                                <>
-                                  {c.count} HĐ
-                                  <span className="block text-[10px] opacity-80">{formatNumber(c.students)} HS</span>
-                                </>
-                              ) : (
-                                "—"
-                              )}
-                            </td>
-                          ))}
-                          <td className="border border-border/60 px-2 py-1 text-center font-semibold tabular-nums">
-                            {r.total} HĐ
-                            <span className="block text-[10px] font-normal opacity-80">{formatNumber(r.nt)} HS</span>
-                          </td>
-                          <td className="border border-border/60 px-2 py-1 text-right tabular-nums">{r.hd > 0 ? formatNumber(r.hd) : "—"}</td>
-                          <td className="border border-border/60 px-2 py-1">
-                            {r.hd > 0 ? (
-                              <div className="flex items-center gap-2" title={`Đã khai thác ${formatNumber(r.nt)} / ${formatNumber(r.hd)} HS · còn lại ${formatNumber(r.hd - r.nt)}`}>
-                                <div className="flex h-3 flex-1 overflow-hidden rounded-sm" style={{ background: "var(--brand-support, #88CBF1)" }}>
-                                  <div style={{ width: `${(used / base) * 100}%`, background: CHART_COLORS.primary }} />
-                                  <div style={{ width: `${(over / base) * 100}%`, background: "var(--brand-accent, #E36511)" }} />
-                                </div>
-                                <span className="w-10 shrink-0 text-right tabular-nums">{formatNumber(Math.round((r.pct ?? 0) * 100))}%</span>
-                              </div>
-                            ) : (
-                              <span className="text-muted-foreground">Chưa có HS hợp đồng</span>
-                            )}
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
-              <div className="mt-2 flex flex-wrap items-center gap-3 text-[11px] text-muted-foreground">
-                <span><i className="mr-1 inline-block size-2.5 align-middle" style={{ background: CHART_COLORS.primary }} />Đã khai thác</span>
-                <span><i className="mr-1 inline-block size-2.5 align-middle" style={{ background: "var(--brand-support, #88CBF1)" }} />Còn lại</span>
-                <span><i className="mr-1 inline-block size-2.5 align-middle" style={{ background: "var(--brand-accent, #E36511)" }} />Vượt hợp đồng</span>
-                {list.length > 12 && (
-                  <button type="button" onClick={() => setExpAll((v) => !v)} className="ml-auto text-xs text-primary hover:underline">
-                    {expAll ? "Thu gọn" : `Xem thêm ${formatNumber(list.length - 12)} khách hàng`}
-                  </button>
-                )}
-              </div>
-            </>
-          );
-        })()}
-      </Panel>
-
       <Panel
         title="Cơ cấu doanh thu Gross theo Tháng & Thứ"
         subtitle="Theo ngày trải nghiệm — bấm vào tháng để bung/gập các tuần (Tuần 1 = ngày 1–7, Tuần 2 = 8–14…)"
-        code="CH-B2B-10"
+        code="CH-B2B-09"
         isEmpty={data.grossMonthWeekMatrix.length === 0}
       >
         <div className="overflow-x-auto">
@@ -1273,26 +1140,170 @@ export function B2BPage() {
         </div>
       </Panel>
 
+    <Panel
+      title="Khách hàng: số lần hợp tác & mức đã khai thác hợp đồng"
+      subtitle="Mỗi khách hàng (theo SchoolIDCon) đúng 1 dòng · ô năm: số hợp đồng (duy nhất) · HS thực tế · mức khai thác = HS nghiệm thu / HS ký (mỗi hợp đồng tính 1 lần) · bấm 1 dòng để lọc chéo"
+      code="CH-B2B-10"
+      isEmpty={data.heatmap.length === 0}
+    >
+      {(() => {
+        const counts = new Map<string, number>();
+        data.heatmap.forEach((d) => counts.set(d.bucket, (counts.get(d.bucket) ?? 0) + 1));
+        const list = data.heatmap
+          .filter((d) => expBucket === "all" || d.bucket === expBucket)
+          .sort((a, b) =>
+            expSort === "hd"
+              ? b.hd - a.hd || b.total - a.total
+              : expSort === "low"
+                ? (a.pct ?? 9) - (b.pct ?? 9) || b.hd - a.hd
+                : b.total - a.total || b.nt - a.nt,
+          );
+        const shown = expAll ? list : list.slice(0, 12);
+        const tot = list.reduce((a, d) => ({ hd: a.hd + d.hd, nt: a.nt + d.nt }), { hd: 0, nt: 0 });
+        const coBg = { background: `color-mix(in oklab, ${COMPANY_COLOR} 35%, transparent)`, fontWeight: 600 } as const;
+        const th = "border border-border/60 px-2 py-1 font-medium";
+        const chip = (on: boolean) =>
+          `rounded-full border px-2.5 py-1 transition-colors ${on ? "border-primary bg-primary/10 font-medium text-primary" : "border-border text-muted-foreground hover:bg-secondary"}`;
+        return (
+          <>
+            <div className="mb-3 flex flex-wrap items-center gap-1.5 text-xs">
+              {([{ key: "all", label: "Tất cả" }, ...EXPLOIT_BUCKETS] as { key: ExploitKey | "all"; label: string }[]).map((b) => (
+                <button key={b.key} type="button" onClick={() => setExpBucket(b.key)} className={chip(expBucket === b.key)}>
+                  {b.label} · {formatNumber(b.key === "all" ? data.heatmap.length : (counts.get(b.key) ?? 0))}
+                </button>
+              ))}
+              <span className="ml-2 text-muted-foreground">Sắp theo:</span>
+              {([["coop", "Số hợp đồng"], ["hd", "HS ký"], ["low", "Khai thác thấp nhất"]] as const).map(([k, l]) => (
+                <button key={k} type="button" onClick={() => setExpSort(k)} className={chip(expSort === k)}>
+                  {l}
+                </button>
+              ))}
+              <span className="ml-auto text-muted-foreground">
+                {formatNumber(list.length)} khách hàng · ký {formatNumber(tot.hd)} HS · đã khai thác {formatNumber(tot.nt)} HS
+                {tot.hd > 0 ? ` (${formatNumber(Math.round((tot.nt / tot.hd) * 100))}%)` : ""}
+              </span>
+            </div>
+            <div className="overflow-x-auto">
+              <table className="w-full border-collapse text-xs">
+                <thead>
+                  <tr className="text-muted-foreground">
+                    <th className={`${th} text-left`}>Khách hàng</th>
+                    <th className={`${th} text-left`}>Loại</th>
+                    {data.years.map((y) => (
+                      <th key={y} className={`${th} text-center`}>
+                        {y}
+                      </th>
+                    ))}
+                    <th className={`${th} text-center`}>Tổng</th>
+                    <th className={`${th} text-right`}>HS ký</th>
+                    <th className={`${th} min-w-[220px] text-left`}>Mức đã khai thác</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {shown.map((r) => {
+                    const used = r.hd > 0 ? Math.min(r.nt, r.hd) : 0;
+                    const over = r.hd > 0 ? Math.max(r.nt - r.hd, 0) : 0;
+                    const base = Math.max(r.hd, r.nt, 1);
+                    return (
+                      <tr
+                        key={r.id}
+                        className={`cursor-pointer hover:bg-secondary/60 ${sel["schoolCon"] && sel["schoolCon"] !== r.name ? "opacity-50" : ""}`}
+                        onClick={() => toggle("schoolCon", r.name)}
+                        title={`SchoolIDCon: ${r.id}`}
+                      >
+                        <td
+                          className="max-w-[280px] truncate border border-border/60 px-2 py-1"
+                          style={sel["schoolCon"] === r.name ? { background: "var(--secondary)" } : r.segment === "Công ty" ? coBg : undefined}
+                        >
+                          {r.name}
+                        </td>
+                        <td className="border border-border/60 px-2 py-1" style={r.segment === "Công ty" ? coBg : undefined}>
+                          {r.segment}
+                        </td>
+                        {r.cells.map((c) => (
+                          <td
+                            key={c.year}
+                            title={`${r.name} · ${c.year}: ${c.count} hợp đồng, ${formatNumber(c.students)} HS thực tế`}
+                            className="border border-border/60 px-2 py-1 text-center tabular-nums"
+                            style={{
+                              background:
+                                c.count > 0
+                                  ? `color-mix(in oklab, ${HEATMAP_BLUE} ${Math.round((c.count / data.heatMax) * 70) + 10}%, transparent)`
+                                  : undefined,
+                            }}
+                          >
+                            {c.count > 0 ? (
+                              <>
+                                {c.count} HĐ
+                                <span className="block text-[10px] opacity-80">{formatNumber(c.students)} HS</span>
+                              </>
+                            ) : (
+                              "—"
+                            )}
+                          </td>
+                        ))}
+                        <td className="border border-border/60 px-2 py-1 text-center font-semibold tabular-nums">
+                          {r.total} HĐ
+                          <span className="block text-[10px] font-normal opacity-80">{formatNumber(r.nt)} HS</span>
+                        </td>
+                        <td className="border border-border/60 px-2 py-1 text-right tabular-nums">{r.hd > 0 ? formatNumber(r.hd) : "—"}</td>
+                        <td className="border border-border/60 px-2 py-1">
+                          {r.hd > 0 ? (
+                            <div className="flex items-center gap-2" title={`Đã khai thác ${formatNumber(r.nt)} / ${formatNumber(r.hd)} HS · còn lại ${formatNumber(r.hd - r.nt)}`}>
+                              <div className="flex h-3 flex-1 overflow-hidden rounded-sm" style={{ background: "var(--brand-support, #88CBF1)" }}>
+                                <div style={{ width: `${(used / base) * 100}%`, background: CHART_COLORS.primary }} />
+                                <div style={{ width: `${(over / base) * 100}%`, background: "var(--brand-accent, #E36511)" }} />
+                              </div>
+                              <span className="w-10 shrink-0 text-right tabular-nums">{formatNumber(Math.round((r.pct ?? 0) * 100))}%</span>
+                            </div>
+                          ) : (
+                            <span className="text-muted-foreground">Chưa có HS hợp đồng</span>
+                          )}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+            <div className="mt-2 flex flex-wrap items-center gap-3 text-[11px] text-muted-foreground">
+              <span><i className="mr-1 inline-block size-2.5 align-middle" style={{ background: CHART_COLORS.primary }} />Đã khai thác</span>
+              <span><i className="mr-1 inline-block size-2.5 align-middle" style={{ background: "var(--brand-support, #88CBF1)" }} />Còn lại</span>
+              <span><i className="mr-1 inline-block size-2.5 align-middle" style={{ background: "var(--brand-accent, #E36511)" }} />Vượt hợp đồng</span>
+              {list.length > 12 && (
+                <button type="button" onClick={() => setExpAll((v) => !v)} className="ml-auto text-xs text-primary hover:underline">
+                  {expAll ? "Thu gọn" : `Xem thêm ${formatNumber(list.length - 12)} khách hàng`}
+                </button>
+              )}
+            </div>
+          </>
+        );
+      })()}
+    </Panel>
+
+
       <Panel title="🚩Chỉ số nổi bật" isEmpty={data.insights.length === 0}>
         <InsightList items={data.insights} />
       </Panel>
 
-      <TourSection
-        linkIds={linkIds}
-        linkLabel={chips.map((c) => c.label).join(" · ")}
-        onClearLink={clearAll}
-        beforeDetail={
-          <FactTable
+      <FactTable
             title="Bảng chi tiết biên bản nghiệm thu"
             subtitle={school ? `Đang lọc theo trường ${school}` : "Chọn cột hiển thị và xuất dữ liệu"}
             columns={columns}
             rows={sortedRows}
             fileName="b2b-bien-ban-nghiem-thu"
           />
-        }
-      />
-
       <CustomChartsSection dataset="b2b" />
+      </>
+      )}
+
+      {section === "tours" && (
+      <TourSection
+        linkIds={linkIds}
+        linkLabel={chips.map((c) => c.label).join(" · ")}
+        onClearLink={clearAll}
+      />
+      )}
     </DashboardShell>
   );
 }

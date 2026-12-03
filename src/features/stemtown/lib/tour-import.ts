@@ -70,8 +70,14 @@ function coerce(header: string, value: string): unknown {
 export type ImportResult = { rows: Record<string, unknown>[]; missing: string[] };
 
 export async function parseTourFile(file: File): Promise<ImportResult> {
-  const text = await file.text();
   let rows: Record<string, unknown>[];
+
+  if (/\.xlsx?$/i.test(file.name)) {
+    const { adaptWorkbook } = await import("@/features/stemtown/lib/tour-b2b-import");
+    rows = adaptWorkbook(await file.arrayBuffer());
+    return { rows, missing: [] };
+  }
+  const text = await file.text();
 
   if (file.name.toLowerCase().endsWith(".json")) {
     const parsed = JSON.parse(text);

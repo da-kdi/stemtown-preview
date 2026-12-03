@@ -4,6 +4,7 @@ import { useState } from "react";
 import {
   categoryOptions,
   branchOptions,
+  allTimeRange,
   defaultFilters,
   sourceOptions,
   type Filters,
@@ -21,11 +22,11 @@ const TIME_UNITS: { value: TimeUnit; label: string }[] = [
 ];
 
 const fieldClass =
-  "h-9 w-full rounded-lg border border-input bg-card px-2.5 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring/40";
+  "h-8 w-full rounded-lg border border-input bg-card px-2.5 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring/40";
 
 function Field({ label, children }: { label: string; children: React.ReactNode }) {
   return (
-    <label className="flex min-w-[140px] flex-1 flex-col gap-1">
+    <label className="flex min-w-[116px] flex-1 flex-col gap-0.5">
       <span className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
         {label}
       </span>
@@ -109,28 +110,44 @@ function monthRange(offset: number) {
   const to = new Date(now.getFullYear(), now.getMonth() + offset + 1, 0);
   return { from: ymd(from), to: ymd(to) };
 }
-/** Khoảng [from, to] của 1 quý DƯƠNG LỊCH (Q1 = T1-T3...), cách quý hiện tại `offset` quý. */
-function quarterRange(offset: number) {
+/**
+ * Năm tài chính (TC) bắt đầu từ tháng nào (0 = tháng 1). Năm TC theo năm học: 1/7 → 30/6 (tháng 7 = index 6).
+ * Nếu công ty dùng năm TC lệch (vd bắt đầu tháng 4) chỉ cần đổi hằng số này, Năm TC / Quý TC tự dịch theo.
+ */
+const FISCAL_START_MONTH = 6;
+
+/** Tháng (số tuyệt đối từ năm 0) bắt đầu năm TC chứa ngày hôm nay, cộng `yearOffset` năm. */
+function fiscalYearStart(yearOffset: number) {
   const now = new Date();
-  const curQStartMonth = Math.floor(now.getMonth() / 3) * 3;
-  const from = new Date(now.getFullYear(), curQStartMonth + offset * 3, 1);
-  const to = new Date(now.getFullYear(), curQStartMonth + offset * 3 + 3, 0);
+  const startYear = now.getMonth() >= FISCAL_START_MONTH ? now.getFullYear() : now.getFullYear() - 1;
+  return new Date(startYear + yearOffset, FISCAL_START_MONTH, 1);
+}
+/** Khoảng [from, to] của 1 năm TC, cách năm TC hiện tại `offset` năm. */
+function fiscalYearRange(offset: number) {
+  const from = fiscalYearStart(offset);
+  const to = new Date(from.getFullYear() + 1, from.getMonth(), 0);
   return { from: ymd(from), to: ymd(to) };
 }
-/** Khoảng [from, to] của 1 năm DƯƠNG LỊCH (T1-T12), cách năm hiện tại `offset` năm. */
-function yearRange(offset: number) {
+/** Khoảng [from, to] của 1 quý TC (3 tháng tính từ đầu năm TC), cách quý TC hiện tại `offset` quý. */
+function fiscalQuarterRange(offset: number) {
+  const fy = fiscalYearStart(0);
   const now = new Date();
-  const y = now.getFullYear() + offset;
-  return { from: `${y}-01-01`, to: `${y}-12-31` };
+  const monthsIn = (now.getFullYear() - fy.getFullYear()) * 12 + (now.getMonth() - fy.getMonth());
+  const qStart = Math.floor(monthsIn / 3) * 3 + offset * 3;
+  const from = new Date(fy.getFullYear(), fy.getMonth() + qStart, 1);
+  const to = new Date(fy.getFullYear(), fy.getMonth() + qStart + 3, 0);
+  return { from: ymd(from), to: ymd(to) };
 }
 
 const DATE_PRESETS: { label: string; range: () => { from: string; to: string } }[] = [
+  { label: "Năm TC này", range: () => fiscalYearRange(0) },
+  { label: "Năm TC trước", range: () => fiscalYearRange(-1) },
   { label: "Tháng này", range: () => monthRange(0) },
   { label: "Tháng trước", range: () => monthRange(-1) },
-  { label: "Quý này", range: () => quarterRange(0) },
-  { label: "Quý trước", range: () => quarterRange(-1) },
-  { label: "Năm nay", range: () => yearRange(0) },
-  { label: "Năm trước", range: () => yearRange(-1) },
+  { label: "Quý TC này", range: () => fiscalQuarterRange(0) },
+  { label: "Quý TC trước", range: () => fiscalQuarterRange(-1) },
+  // Lũy kế đến nay: từ ngày đầu tiên có dữ liệu đến hôm nay
+  { label: "Lũy kế đến nay", range: () => allTimeRange() },
 ];
 
 export function FilterBar({
@@ -145,7 +162,7 @@ export function FilterBar({
 }: {
   filters: Filters;
   onChange: (f: Filters) => void;
-  show?: { model?: boolean; branch?: boolean; category?: boolean; source?: boolean };
+  show?: { model?: boolean; branch?: boolean; category?: boolean; source?: boolean; timeUnit?: boolean };
   crossFilter?: string | null;
   onClearCrossFilter?: () => void;
   crossFilters?: { dim: string; label: string }[];
@@ -159,8 +176,8 @@ export function FilterBar({
 
 
   return (
-    <div className="rounded-xl border border-border bg-card p-4 shadow-xs">
-      <div className="flex flex-wrap items-end gap-3">
+    <div className="rounded-xl border border-border bg-card px-3 py-2.5 shadow-xs">
+      <div className="flex flex-wrap items-end gap-x-2.5 gap-y-2">
         <Field label="Từ ngày">
           <input
             type="date"
@@ -178,7 +195,7 @@ export function FilterBar({
           />
         </Field>
 
-        <div className="flex flex-col gap-1">
+        <div className="flex flex-col gap-0.5">
           <span className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
             Chọn nhanh
           </span>
@@ -192,7 +209,7 @@ export function FilterBar({
                   type="button"
                   onClick={() => set({ from: r.from, to: r.to })}
                   className={cn(
-                    "rounded-md border px-2 py-1.5 text-xs font-medium transition-colors",
+                    "rounded-full border px-2.5 py-1 text-xs font-semibold transition-colors",
                     active
                       ? "border-primary bg-primary text-primary-foreground"
                       : "border-input text-muted-foreground hover:bg-secondary",
@@ -259,7 +276,8 @@ export function FilterBar({
           </Field>
         )}
 
-        <div className="flex flex-col gap-1">
+        {show.timeUnit !== false && (
+        <div className="flex flex-col gap-0.5">
           <span className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
             Đơn vị thời gian
           </span>
@@ -270,7 +288,7 @@ export function FilterBar({
                 type="button"
                 onClick={() => set({ timeUnit: u.value })}
                 className={cn(
-                  "rounded-md px-2.5 py-1.5 text-xs font-medium transition-colors",
+                  "rounded-md px-2 py-1 text-xs font-medium transition-colors",
                   filters.timeUnit === u.value
                     ? "bg-primary text-primary-foreground"
                     : "text-muted-foreground hover:bg-secondary",
@@ -281,6 +299,7 @@ export function FilterBar({
             ))}
           </div>
         </div>
+        )}
 
         <button
           type="button"
@@ -288,7 +307,7 @@ export function FilterBar({
             onChange(defaultFilters);
             onClearCrossFilter?.();
           }}
-          className="inline-flex h-9 items-center gap-1.5 rounded-lg px-3 text-sm text-muted-foreground transition-colors hover:bg-secondary"
+          className="inline-flex h-8 items-center gap-1.5 rounded-lg px-2 text-xs text-muted-foreground transition-colors hover:bg-secondary"
         >
           <RotateCcw className="size-3.5" /> Đặt lại tất cả
         </button>
