@@ -61,6 +61,12 @@ const COLOR: Record<string, string> = {
 const col = (n: string) => COLOR[n] ?? "#2C8FF9";
 const GOOD = "#1E8E5A";
 
+/** Nhãn số gọn cho data label: 1,25 tỷ / 890 tr / 45k */
+const lblV = (v: number) => {
+  const a = Math.abs(v);
+  return a >= 1e9 ? `${nf(2).format(v / 1e9)}\u00A0tỷ` : a >= 1e6 ? `${Math.round(v / 1e6)}\u00A0tr` : a >= 1e3 ? `${Math.round(v / 1e3)}k` : "";
+};
+const lblD = (v: number) => (v > 0 ? "+" : "−") + lblV(Math.abs(v));
 const nf = (d: number) => new Intl.NumberFormat("vi-VN", { minimumFractionDigits: d, maximumFractionDigits: d });
 const ty = (v: number | null | undefined) =>
   v == null || !isFinite(v) ? "—" : Math.abs(v) >= 1e9 ? `${nf(2).format(v / 1e9)} tỷ` : `${nf(0).format(v / 1e6)} tr`;
@@ -625,7 +631,7 @@ export function CostStructurePage() {
     const f = pctMode ? (v: number) => pct(v) : ty;
     return (
       <ResponsiveContainer width="100%" height={340}>
-        <ComposedChart data={data} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
+        <ComposedChart data={data} margin={{ top: 20, right: 8, left: 0, bottom: 0 }}>
           <CartesianGrid strokeDasharray="3 3" stroke={CHART_COLORS.grid} vertical={false} />
           <XAxis dataKey="thang" {...axisProps} />
           <YAxis {...axisProps} width={52} tickFormatter={pctMode ? (v: number) => `${Math.round(v * 100)}%` : shortLabel} />
@@ -662,8 +668,21 @@ export function CostStructurePage() {
             }}
           />
           <Legend wrapperStyle={{ fontSize: 12 }} />
-          <Bar dataKey="tt" name="Thực tế" fill={CLS_COLOR[c]} maxBarSize={28} />
-          {isVar && !pctMode && <Line dataKey="flex" name="KH linh hoạt (theo DT thực tế)" stroke="#1C4C97" strokeWidth={2.5} dot={{ r: 3 }} connectNulls={false} />}
+          <Bar dataKey="tt" name="Thực tế" fill={CLS_COLOR[c]} maxBarSize={28}>
+            <LabelList dataKey="tt" position="top" fontSize={10} fill="var(--foreground)" formatter={(v: unknown) => (typeof v === "number" ? (pctMode ? pct(v) : lblV(v)) : "")} />
+          </Bar>
+          {isVar && !pctMode && (
+            <Line dataKey="flex" name="KH linh hoạt (theo DT thực tế)" stroke="#1C4C97" strokeWidth={2.5} dot={{ r: 3 }} connectNulls={false} label={(q: { x?: number; y?: number; value?: unknown; index?: number }) =>
+              typeof q.value === "number" && q.x != null && q.y != null ? (
+                <text key={q.index} x={q.x} y={q.y + 15} textAnchor="middle" fontSize={9} fontWeight={600} fill="#1C4C97" stroke="var(--card)" strokeWidth={3} paintOrder="stroke">
+                  {lblV(q.value)}
+                </text>
+              ) : (
+                <g key={q.index} />
+              )
+            }
+            />
+          )}
           <Line dataKey="kh" name={isVar ? "KH gốc" : "Kế hoạch"} stroke="#8C9199" strokeDasharray="5 4" strokeWidth={2} dot={false} connectNulls={false} />
         </ComposedChart>
       </ResponsiveContainer>
@@ -1105,7 +1124,7 @@ export function CostStructurePage() {
           action={<Seg value={bridgeMode} onChange={setBridgeMode} options={[{ k: "struct", l: "Theo khoản mục" }, { k: "behav", l: "Theo hành vi" }]} />}
         >
           <ResponsiveContainer width="100%" height={340}>
-            <BarChart data={bridgeData} margin={{ top: 12, right: 8, left: 0, bottom: 8 }}>
+            <BarChart data={bridgeData} margin={{ top: 22, right: 8, left: 0, bottom: 8 }}>
               <CartesianGrid strokeDasharray="3 3" stroke={CHART_COLORS.grid} vertical={false} />
               <XAxis dataKey="ten" {...axisProps} interval={0} height={72} angle={-25} textAnchor="end" tickFormatter={(v: string) => (v.length > 18 ? `${v.slice(0, 18)}…` : v)} />
               <YAxis {...axisProps} width={52} tickFormatter={shortLabel} domain={[bridgeLo, "auto"]} allowDataOverflow />
@@ -1121,9 +1140,15 @@ export function CostStructurePage() {
                 }}
               />
               <Bar dataKey="base" stackId="w" fill="transparent" isAnimationActive={false} />
-              <Bar dataKey="total" stackId="w" fill="#1C4C97" />
-              <Bar dataKey="up" stackId="w" fill="#E36511" cursor="pointer" onClick={(e: BridgeDatum) => drill(e)} />
-              <Bar dataKey="down" stackId="w" fill={GOOD} cursor="pointer" onClick={(e: BridgeDatum) => drill(e)} />
+              <Bar dataKey="total" stackId="w" fill="#1C4C97">
+                <LabelList dataKey="total" position="top" fontSize={10} fontWeight={600} fill="var(--foreground)" formatter={(v: unknown) => (typeof v === "number" && v > 0 ? lblV(v) : "")} />
+              </Bar>
+              <Bar dataKey="up" stackId="w" fill="#E36511" cursor="pointer" onClick={(e: BridgeDatum) => drill(e)}>
+                <LabelList dataKey="up" position="top" fontSize={9} fill="var(--foreground)" formatter={(v: unknown) => (typeof v === "number" && v >= 1e5 ? lblD(v) : "")} />
+              </Bar>
+              <Bar dataKey="down" stackId="w" fill={GOOD} cursor="pointer" onClick={(e: BridgeDatum) => drill(e)}>
+                <LabelList dataKey="down" position="top" fontSize={9} fill="var(--foreground)" formatter={(v: unknown) => (typeof v === "number" && v >= 1e5 ? lblD(-v) : "")} />
+              </Bar>
             </BarChart>
           </ResponsiveContainer>
         </Panel>
