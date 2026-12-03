@@ -3,6 +3,7 @@ import { Toaster } from "sonner";
 
 import { useAuth } from "@/hooks/useAuth";
 import { AccessDenied } from "@/components/AccessDenied";
+import { AppShell } from "@/standalone/AppShell";
 import { StemtownDashboard } from "@/features/stemtown/StemtownShell";
 
 // Preview host: mirrors what src/routes/_authenticated/stemtown.tsx does in the
@@ -12,7 +13,7 @@ const queryClient = new QueryClient();
 function GuardedStemtownPage() {
   const { canViewReport, loading } = useAuth();
   if (loading) return null;
-  return canViewReport("stemtown") ? <StemtownDashboard /> : <AccessDenied />;
+  return <AppShell>{canViewReport("stemtown") ? <StemtownDashboard /> : <AccessDenied />}</AppShell>;
 }
 
 export default function App() {

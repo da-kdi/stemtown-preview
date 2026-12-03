@@ -219,12 +219,8 @@ function SectionNav({ items }: { items: { id: string; label: string }[] }) {
   const [cur, setCur] = useState(items[0]?.id ?? "");
   /** Chiều cao vùng dính ở đầu trang (header + thanh tiêu đề) khi đã cuộn — để nav và điểm cuộn không bị che. */
   const offset = () => {
-    let t = 0;
-    document.querySelectorAll<HTMLElement>("header.sticky, .stemtown-scope > .sticky.top-14").forEach((el) => {
-      if (el === ref.current || el.tagName === "ASIDE") return;
-      t += el.offsetHeight;
-    });
-    return t;
+    const bar = document.querySelector<HTMLElement>("[data-stem-bar]");
+    return bar ? Math.round((parseFloat(getComputedStyle(bar).top) || 0) + bar.offsetHeight) : 0;
   };
   useEffect(() => {
     const upd = () => {

@@ -88,7 +88,7 @@ export function StemtownDashboard() {
 
   return (
     <div className="stemtown-scope space-y-5">
-      <div className="sticky top-14 z-20 -mx-1 flex flex-wrap items-center gap-3 bg-background/95 px-1 py-2 backdrop-blur">
+      <div data-stem-bar className="sticky top-[var(--stem-top,0px)] z-20 -mx-1 flex flex-wrap items-center gap-3 bg-background/95 px-1 py-2 backdrop-blur">
         <div className="flex flex-wrap items-center gap-4">
           <h1 className="text-2xl font-bold">STEM TOWN</h1>
           {isSuccess && <div ref={barRef} className="inline-flex items-center gap-1 rounded-lg bg-muted p-1 text-muted-foreground">

@@ -29,7 +29,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   );
 
   return (
-    <div className="stemtown-scope flex min-h-screen bg-background text-foreground" style={{ fontFamily: "'Segoe UI', Inter, system-ui, sans-serif" }}>
+    <div className="stemtown-scope flex min-h-screen bg-background text-foreground" style={{ fontFamily: "'Segoe UI', Inter, system-ui, sans-serif", ["--stem-top" as string]: "3.5rem" }}>
       <aside
         className={cn(
           "sticky top-0 hidden h-screen shrink-0 flex-col overflow-hidden bg-[#10275C] text-white transition-[width] md:flex",
