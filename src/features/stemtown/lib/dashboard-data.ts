@@ -1,6 +1,7 @@
 import rawB2C from "@/features/stemtown/data/b2c.json";
 import rawB2B from "@/features/stemtown/data/b2b.json";
-import rawTours from "@/features/stemtown/data/b2b-tours.json";
+import rawTours from "@/features/stemtown/data/lich-tour-v2.json";
+import { expandCompact } from "@/features/stemtown/lib/tour-b2b-raw";
 import rawKpi from "@/features/stemtown/data/kpi.json";
 import type { SubMetric } from "@/features/stemtown/components/kpi";
 import { formatPercent, formatTargetShort } from "@/features/stemtown/lib/format";
@@ -494,24 +495,28 @@ export function mapTours(raw: Record<string, unknown>[]): TourRow[] {
     }));
 }
 
-export const tourSampleRaw = rawTours as Record<string, unknown>[];
+export const tourSampleRaw = expandCompact(rawTours as Parameters<typeof expandCompact>[0]);
 
 /** Dữ liệu tour "nền" (sau này nối Google Sheet thật sẽ nạp qua setToursBase; hiện tại là data mẫu). */
 let tourBaseRaw: Record<string, unknown>[] = tourSampleRaw;
 
 // eslint-disable-next-line prefer-const
 export let tourRows: TourRow[] = mapTours(tourBaseRaw);
+/** Bản ghi thô đang dùng (đã gồm dòng block / sự kiện) — nguồn duy nhất cho lịch cũ và các biểu đồ v2. */
+export let tourRawRecords: Record<string, unknown>[] = tourBaseRaw;
 
 /** Đặt dữ liệu tour nền (dùng khi nạp từ Google Sheet); rỗng -> quay về data mẫu. */
 export function setToursBase(raw: Record<string, unknown>[] | null) {
   tourBaseRaw = raw && raw.length ? raw : tourSampleRaw;
+  tourRawRecords = tourBaseRaw;
   tourRows = mapTours(tourBaseRaw);
   return tourRows;
 }
 
 /** Thay bằng dữ liệu user import (chạy phía client); rỗng -> quay về data nền. */
 export function replaceTourRows(raw: Record<string, unknown>[] | null) {
-  tourRows = mapTours(raw && raw.length ? raw : tourBaseRaw);
+  tourRawRecords = raw && raw.length ? raw : tourBaseRaw;
+  tourRows = mapTours(tourRawRecords);
   return tourRows;
 }
 
@@ -546,8 +551,15 @@ function computeDataPeriod() {
     .sort();
   return { from: allDates[0] ?? "", to: allDates[allDates.length - 1] ?? "" };
 }
-function makeDefaultFilters(): Filters {
+/** "Toàn bộ thời gian / Lũy kế đến nay": từ ngày đầu tiên có dữ liệu đến hôm nay (hoặc ngày cuối có dữ liệu nếu muộn hơn). */
+export function allTimeRange() {
   const p = computeDataPeriod();
+  const d = new Date();
+  const today = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  return { from: p.from, to: p.to > today ? p.to : today };
+}
+function makeDefaultFilters(): Filters {
+  const p = allTimeRange();
   return {
     from: p.from,
     to: p.to,
@@ -555,7 +567,7 @@ function makeDefaultFilters(): Filters {
     branch: "all",
     category: [],
     source: "all",
-    timeUnit: "day",
+    timeUnit: "month",
   };
 }
 function computeBranchOptions() {

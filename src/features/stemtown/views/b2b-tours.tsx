@@ -1,5 +1,6 @@
-import { AlertTriangle, CalendarClock, CalendarDays, ChevronLeft, ChevronRight, LayoutGrid, RotateCcw } from "lucide-react";
+import { AlertTriangle, CalendarDays, ChevronLeft, ChevronRight, LayoutGrid, RotateCcw } from "lucide-react";
 import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import {
   Bar,
   BarChart,
@@ -16,14 +17,20 @@ import {
 } from "recharts";
 
 import { CHART_COLORS, TooltipBox, TooltipRow, YCategoryTick, axisProps } from "@/features/stemtown/components/chart-kit";
-import { FactTable, type Column } from "@/features/stemtown/components/fact-table";
+import { type Column } from "@/features/stemtown/components/fact-table";
+import { DataTableView } from "@/features/stemtown/components/data-table-view";
 import { ImportDataBar } from "@/features/stemtown/components/import-data";
 import { KpiCard, type SubMetric } from "@/features/stemtown/components/kpi";
 import { customerOf } from "@/features/stemtown/lib/khach-hang-tour";
 import { SlotFinder } from "@/features/stemtown/views/slot-finder";
-import { TourSankey, custKeyOf, custNameOf, unitKeyOf, type NodeSel } from "@/features/stemtown/views/tour-sankey";
-import { EMPTY_TEXT, Panel, SectionHeader } from "@/features/stemtown/components/panel";
-import { bucketLabel, bucketOf, replaceTourRows, sortBuckets, targetFor, targetForBucket, tourRows, type TimeUnit } from "@/features/stemtown/lib/dashboard-data";
+import { custKeyOf, custNameOf, unitKeyOf, type NodeSel } from "@/features/stemtown/views/tour-sankey";
+import { TourReconcile } from "@/features/stemtown/views/tour-reconcile";
+import { EMPTY_TEXT, Panel } from "@/features/stemtown/components/panel";
+import { bucketLabel, bucketOf, replaceTourRows, sortBuckets, targetFor, targetForBucket, tourRawRecords, tourRows, type TimeUnit } from "@/features/stemtown/lib/dashboard-data";
+import { DEFAULT_CFG, buildCap, normalize, sesInfo } from "@/features/stemtown/lib/tour-b2b";
+import { recordsToRaw } from "@/features/stemtown/lib/tour-b2b-raw";
+import { TourInsights, type B2BModel } from "@/features/stemtown/views/tour-insights";
+import { CAP_LEGEND, DayDetail, FreeSlotList, SesBars } from "@/features/stemtown/views/tour-capacity";
 import { formatNumber, formatPercent, formatShort } from "@/features/stemtown/lib/format";
 import {
   clearImportedTours,
@@ -37,6 +44,7 @@ import {
   QUICK_RANGES,
   WEEKDAYS,
   addDays,
+  addMonths,
   buoiLoad,
   commercialTours,
   dayInfo,
@@ -89,12 +97,19 @@ export function TourSection({
 } = {}) {
   const [version, setVersion] = useState(0);
   const [imported, setImported] = useState(false);
-  const [tab, setTab] = useState<"overview" | "schedule">("overview");
+  const scheduleRef = useRef<HTMLDivElement>(null);
+  const [dayFocus, setDayFocus] = useState<string | null>(null);
+  const [listHost, setListHost] = useState<HTMLDivElement | null>(null);
   /** Drill-through: trường đang xem toàn bộ lịch (key = unitKeyOf) — dùng chung cho cả 2 tab con. */
   const [school, setSchool] = useState<{ key: string; name: string } | null>(null);
+  const [actionsHost, setActionsHost] = useState<HTMLElement | null>(null);
+  const anchorRef = useRef<HTMLSpanElement>(null);
+  useEffect(() => {
+    setActionsHost(anchorRef.current?.closest("[data-shell-root]")?.querySelector<HTMLElement>("[data-shell-actions]") ?? null);
+  }, []);
   const drill = useCallback((key: string, name: string) => {
     setSchool({ key, name });
-    setTab("schedule");
+    setTimeout(() => scheduleRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }), 50);
   }, []);
   const today = useMemo(() => todayVN(), []);
 
@@ -123,13 +138,30 @@ export function TourSection({
     [linkedItems, today],
   );
 
+  /** Mô hình v2 (quy tắc + chỉ số) dựng từ CÙNG bản ghi thô với lịch cũ — một nguồn dữ liệu duy nhất. */
+  const model = useMemo<B2BModel>(() => {
+    const { tours, dq } = normalize(recordsToRaw(tourRawRecords), today);
+    return {
+      tours,
+      dq,
+      cap: buildCap(tours),
+      cfg: DEFAULT_CFG,
+      today,
+      srcLabel: imported ? "File Lịch tour Sales đã import" : 'File "STEM Town - Lịch tour B2B.xlsx" của Sales',
+      srcAt: imported ? today : "2026-12-02",
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [version, today, imported]);
+  const goCalendar = useCallback(() => scheduleRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }), []);
+  const [pickedDay, setPickedDay] = useState<{ d: string; n: number } | null>(null);
+  const pickDay = useCallback((d: string) => {
+    setPickedDay((p) => ({ d, n: (p?.n ?? 0) + 1 }));
+    scheduleRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }, []);
+
   return (
     <>
-      <SectionHeader
-        title="Lịch tour B2B"
-        subtitle="Dựa trên lịch tham quan đã xếp (kể cả chưa nghiệm thu). Nguồn dữ liệu riêng, doanh thu ở đây là doanh thu dự kiến, không tính vào doanh thu B2B nghiệm thu."
-        icon={<CalendarClock className="size-4" />}
-      />
+      <span ref={anchorRef} hidden />
       {linkIds && (
         <div className="flex flex-wrap items-center gap-2 rounded-lg border border-primary/40 bg-primary/5 px-3 py-2 text-xs">
           <span className="font-medium text-primary">Đang lọc theo phần Nghiệm thu:</span>
@@ -144,51 +176,97 @@ export function TourSection({
           )}
         </div>
       )}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="inline-flex items-center gap-1 rounded-lg border border-border bg-card p-1" role="tablist">
-          {(
-            [
-              { id: "overview", label: "Tổng quan", icon: LayoutGrid },
-              { id: "schedule", label: "Lịch tour", icon: CalendarDays },
-            ] as const
-          ).map((t) => (
-            <button
-              key={t.id}
-              type="button"
-              role="tab"
-              aria-selected={tab === t.id}
-              onClick={() => setTab(t.id)}
-              className={cn(
-                "inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-sm font-medium transition-colors",
-                tab === t.id ? "bg-secondary text-secondary-foreground" : "text-muted-foreground hover:bg-secondary/60",
-              )}
-            >
-              <t.icon className="size-4" /> {t.label}
-            </button>
-          ))}
-        </div>
-      </div>
+      {actionsHost &&
+        createPortal(
+          <ImportDataBar
+            inline
+            onImported={apply}
+            imported={imported}
+            parseFile={parseTourFile}
+            saveRows={saveImportedTours}
+            clearRows={clearImportedTours}
+            downloadTemplate={downloadTourTemplate}
+            templateLabel="Template Lịch tour"
+            accept=".xlsx,.xls,.csv,.json,text/csv,application/json"
+          />,
+          actionsHost,
+        )}
 
-      <ImportDataBar
-        onImported={apply}
-        imported={imported}
-        title="Cập nhật dữ liệu Lịch tour"
-        description='Đủ các cột gốc của sheet "Lịch tour B2B". Cột "Ngày tham quan" nhập dạng dd/MM/yyyy (vd 31/12/2025). Sheet gốc có 2 cột trùng tên "Note" nên cột cuối đặt là "Note 2".'
-        parseFile={parseTourFile}
-        saveRows={saveImportedTours}
-        clearRows={clearImportedTours}
-        downloadTemplate={downloadTourTemplate}
-        templateLabel="Template Lịch tour"
+      {/* Một trang: tổng quan rồi lịch tour */}
+      <SectionNav
+        items={[
+          { id: "tour-sec-stats", label: "Thống kê" },
+          { id: "tour-sec-schedule", label: "Tra lịch tour" },
+          { id: "tour-sec-list", label: "Danh sách tour" },
+        ]}
       />
-
-      {/* Giữ cả 2 tab trong DOM để đổi tab không mất trạng thái lọc/tuần đang xem */}
-      <div hidden={tab !== "overview"}>
-        <TourOverview key={`o-${version}`} items={items} today={today} onDrill={drill} beforeDetail={beforeDetail} />
+      <div id="tour-sec-stats">
+        <TourInsights key={`o-${version}`} model={model} onGoCalendar={goCalendar} onPickDay={pickDay} listHost={listHost} dayFocus={dayFocus} onClearDay={() => setDayFocus(null)} />
       </div>
-      <div hidden={tab !== "schedule"}>
-        <TourSchedule key={`s-${version}`} items={scheduleItems} allItems={allItems} today={today} active={tab === "schedule"} school={school} onSchool={setSchool} />
+      <h3 className="pt-2 text-xs font-bold uppercase tracking-wider text-[var(--brand-dark)]">Lịch tour</h3>
+      <div ref={scheduleRef} id="tour-sec-schedule">
+        <TourSchedule key={`s-${version}`} items={scheduleItems} allItems={allItems} today={today} active school={school} onSchool={setSchool} model={model} pickedDay={pickedDay} onFocusDay={(d) => setDayFocus((p) => (p === d ? null : d))} />
       </div>
+      <div ref={setListHost} id="tour-sec-list" className="min-w-0" />
     </>
+  );
+}
+
+/** Thanh nút cố định: bấm để cuộn tới đúng phần; tự đánh dấu phần đang xem. */
+function SectionNav({ items }: { items: { id: string; label: string }[] }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [top, setTop] = useState(96);
+  const [cur, setCur] = useState(items[0]?.id ?? "");
+  /** Chiều cao vùng dính ở đầu trang (header + thanh tiêu đề) khi đã cuộn — để nav và điểm cuộn không bị che. */
+  const offset = () => {
+    let t = 0;
+    document.querySelectorAll<HTMLElement>("header.sticky, .stemtown-scope > .sticky.top-0").forEach((el) => {
+      if (el === ref.current || el.tagName === "ASIDE") return;
+      t = Math.max(t, el.offsetHeight);
+    });
+    return t;
+  };
+  useEffect(() => {
+    const upd = () => {
+      setTop(offset());
+      const line = offset() + (ref.current?.offsetHeight ?? 40) + 24;
+      let c = items[0]?.id ?? "";
+      for (const it of items) {
+        const el = document.getElementById(it.id);
+        if (el && el.getBoundingClientRect().top <= line) c = it.id;
+      }
+      setCur(c);
+    };
+    upd();
+    window.addEventListener("scroll", upd, { passive: true });
+    window.addEventListener("resize", upd);
+    return () => {
+      window.removeEventListener("scroll", upd);
+      window.removeEventListener("resize", upd);
+    };
+  }, [items]);
+  const go = (id: string) => {
+    const el = document.getElementById(id);
+    if (!el) return;
+    const y = el.getBoundingClientRect().top + window.scrollY - offset() - (ref.current?.offsetHeight ?? 40) - 8;
+    window.scrollTo({ top: Math.max(0, y), behavior: "smooth" });
+  };
+  return (
+    <div ref={ref} style={{ top }} className="sticky z-10 -mx-1 flex flex-wrap items-center gap-1.5 bg-background/95 px-1 py-1.5 backdrop-blur">
+      {items.map((it) => (
+        <button
+          key={it.id}
+          type="button"
+          onClick={() => go(it.id)}
+          className={cn(
+            "rounded-full border px-3 py-1 text-xs font-medium transition-colors",
+            cur === it.id ? "border-primary bg-primary text-primary-foreground" : "border-border bg-card text-foreground hover:bg-secondary",
+          )}
+        >
+          {it.label}
+        </button>
+      ))}
+    </div>
   );
 }
 
@@ -598,8 +676,9 @@ function TourOverview({ items, today, onDrill, beforeDetail }: { items: TourItem
         </div>
       )}
 
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-[1.35fr_1fr_1.35fr]">
         <KpiCard
+          subSide
           label="Doanh thu dự kiến"
           value={tot.n ? formatNumber(tot.dt / 1_000_000, tot.dt < 100_000_000 ? 1 : 0) : "—"}
           unit="tr"
@@ -612,6 +691,7 @@ function TourOverview({ items, today, onDrill, beforeDetail }: { items: TourItem
           ]}
         />
         <KpiCard
+          subSide
           label="Số lượt tour dự kiến"
           value={formatNumber(tot.n)}
           unit="tour"
@@ -619,9 +699,11 @@ function TourOverview({ items, today, onDrill, beforeDetail }: { items: TourItem
           subMetrics={[
             withShare("Đã đi", formatNumber(doneTotal), doneTotal, tot.n),
             withShare("Chưa đi", formatNumber(recCounts["Chưa đi"]), recCounts["Chưa đi"], tot.n),
+            { label: "Sales phụ trách", value: formatNumber(saleCount) },
           ]}
         />
         <KpiCard
+          subSide
           label="Tổng số học sinh dự kiến"
           value={tot.n ? formatNumber(tot.hs) : "—"}
           unit="HS"
@@ -631,17 +713,6 @@ function TourOverview({ items, today, onDrill, beforeDetail }: { items: TourItem
             withShare("Chưa nghiệm thu", formatNumber(recSplit.hs["Chưa nghiệm thu"]), recSplit.hs["Chưa nghiệm thu"], tot.hs, recSplit.hs["Chưa nghiệm thu"] > 0),
             withShare("Chưa đi", formatNumber(recSplit.hs["Chưa đi"]), recSplit.hs["Chưa đi"], tot.hs),
             targetSub(tot.hs, targetHS, (n) => `${formatNumber(Math.round(n))} HS`),
-          ]}
-        />
-        <KpiCard
-          label="Số Sales phụ trách"
-          value={formatNumber(saleCount)}
-          unit="sale"
-          change={null}
-          subMetrics={[
-            withShare("Đã nghiệm thu", formatNumber(recCounts["Đã nghiệm thu"]), recCounts["Đã nghiệm thu"], tot.n),
-            withShare("Chưa nghiệm thu", formatNumber(recCounts["Chưa nghiệm thu"]), recCounts["Chưa nghiệm thu"], tot.n, recCounts["Chưa nghiệm thu"] > 0),
-            withShare("Chưa đi", formatNumber(recCounts["Chưa đi"]), recCounts["Chưa đi"], tot.n),
           ]}
         />
       </div>
@@ -738,79 +809,8 @@ function TourOverview({ items, today, onDrill, beforeDetail }: { items: TourItem
         })}
       </div>
 
-      {/* Hàng 3: Mạng lưới khách hàng (Sankey) + Heatmap Tháng × Thứ */}
-      <div className="grid gap-4 xl:grid-cols-2">
-        <TourSankey
-          rows={rowsExcept("cust", "unit", "rec")}
-          sel={{ cust: sel.cust, unit: sel.unit, rec: sel.rec }}
-          onToggle={(kind, v) => (kind === "s" ? toggle("rec", v as RecStatus) : toggleNode(kind === "c" ? "cust" : "unit", v as NodeSel))}
-          onClear={() => setSel((s) => ({ ...s, cust: undefined, unit: undefined, rec: undefined }))}
-          onDrill={onDrill}
-        />
-        <Panel title="Số tour theo Tháng × Thứ" subtitle="Bấm ô, tên tháng hoặc tên thứ để lọc chéo." code="CH-TOUR-O5" isEmpty={heat.ms.length === 0}>
-          <div className="overflow-auto" style={{ maxHeight: 400 }}>
-            <table className="w-full border-separate border-spacing-[3px] text-xs">
-              <thead>
-                <tr>
-                  <th className="sticky top-0 z-10 bg-card py-1 text-left font-semibold text-muted-foreground">Tháng</th>
-                  {WEEKDAY_FULL.map((w, i) => (
-                    <th key={w} className="sticky top-0 z-10 whitespace-nowrap bg-card px-1 py-1">
-                      <button type="button" onClick={() => toggle("weekday", i)} className={cn("font-semibold text-muted-foreground hover:text-foreground", sel.weekday === i && "text-primary")}>
-                        {w}
-                      </button>
-                    </th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {heat.ms.map((m) => (
-                  <tr key={m}>
-                    <th className="whitespace-nowrap text-left">
-                      <button type="button" onClick={() => toggle("month", m)} className={cn("font-semibold hover:text-primary", sel.month === m && "text-primary")}>
-                        {mmYYYY(m)}
-                      </button>
-                    </th>
-                    {(heat.cnt.get(m) as number[]).map((v, i) => {
-                      const on = sel.month === m && sel.weekday === i;
-                      return (
-                        <td key={i} className="p-0">
-                          <button
-                            type="button"
-                            title={`${mmYYYY(m)} · ${WEEKDAY_FULL[i]}: ${v} tour`}
-                            onClick={() => {
-                              setSel((s) => (s.month === m && s.weekday === i ? { ...s, month: undefined, weekday: undefined } : { ...s, month: m, weekday: i }));
-                            }}
-                            className={cn("h-8 w-full text-center text-[11px] font-semibold tabular-nums", on && "ring-2 ring-foreground")}
-                            style={{
-                              background: v ? mix(CHART_COLORS.primary, 15 + Math.round((v / heat.max) * 85)) : "transparent",
-                              color: v / heat.max >= 0.6 ? "#fff" : undefined,
-                              opacity: (sel.month && sel.month !== m) || (sel.weekday !== undefined && sel.weekday !== i) ? 0.45 : 1,
-                            }}
-                          >
-                            {v || ""}
-                          </button>
-                        </td>
-                      );
-                    })}
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </Panel>
-      </div>
-
-      {beforeDetail}
-
-      {/* Hàng 4: Chi tiết lịch tour — chạy theo toàn bộ bộ lọc & cross-filter của tab */}
-      <FactTable
-        title="Chi tiết lịch tour"
-        subtitle={`${formatNumber(detail.length)} tour theo bộ lọc và cross-filter đang chọn.`}
-        columns={detailCols}
-        rows={detail}
-        fileName="chi-tiet-lich-tour-b2b"
-        pageSize={12}
-      />
+      {/* Hàng 3: Đối chiếu Lịch tour ↔ Nghiệm thu theo tháng + loại khách hàng (suy ra từ tên) */}
+      <TourReconcile tours={commercialTours(items, "")} range={range} />
     </div>
   );
 }
@@ -819,6 +819,24 @@ function TourOverview({ items, today, onDrill, beforeDetail }: { items: TourItem
 /* TAB 2 — Lịch tour (heatmap tháng → tuần  ⇄  timeline trong tuần)    */
 /* ================================================================== */
 
+/** Ngày lễ / nghỉ tập trung (tham khảo, đối chiếu thông báo chính thức mỗi năm). */
+const HOLIDAYS: Record<string, string> = (() => {
+  const h: Record<string, string> = {
+    "2026-01-01": "Tết Dương lịch",
+    "2026-04-26": "Giỗ Tổ Hùng Vương",
+    "2026-04-27": "Nghỉ bù Giỗ Tổ",
+    "2026-04-30": "Giải phóng miền Nam",
+    "2026-05-01": "Quốc tế Lao động",
+    "2026-09-01": "Nghỉ Quốc khánh",
+    "2026-09-02": "Quốc khánh",
+    "2027-01-01": "Tết Dương lịch",
+    "2027-04-16": "Giỗ Tổ Hùng Vương",
+    "2027-04-30": "Giải phóng miền Nam",
+    "2027-05-01": "Quốc tế Lao động",
+  };
+  for (let d = 14; d <= 22; d++) h[`2026-02-${String(d).padStart(2, "0")}`] = "Nghỉ Tết Nguyên đán";
+  return h;
+})();
 const EMPTY_DAY: DayInfo = { items: [], load: 0, tours: 0, hasOther: false, peak: 0 };
 const HOUR_H = 44;
 const heatPct = (v: number) => (v <= 0 ? 0 : v <= 100 ? 18 : v <= 200 ? 40 : v <= 300 ? 70 : 100);
@@ -839,7 +857,15 @@ function TourSchedule({
   active,
   school,
   onSchool,
+  model,
+  pickedDay,
+  onFocusDay,
 }: {
+  model: B2BModel;
+  /** Người dùng bấm một ngày trên lịch: báo lên để các chart phía trên chạy số theo ngày đó. */
+  onFocusDay?: (d: string) => void;
+  /** Ngày được chọn từ danh sách tour / buổi trống: nhảy về lịch tháng tại ngày đó. */
+  pickedDay: { d: string; n: number } | null;
   items: TourItem[];
   /** Toàn bộ lượt trong file (không áp bộ lọc liên kết / quá hạn) — dùng cho "Tìm khung giờ nhận đoàn mới". */
   allItems: TourItem[];
@@ -883,6 +909,14 @@ function TourSchedule({
   const [q, setQ] = useState("");
   const [onlyTT, setOnlyTT] = useState(false);
 
+  const [view, setView] = useState<"day" | "week" | "month" | "year">("month");
+  /** Quy mô đoàn cần xếp (HS): tô viền những buổi đủ chỗ và lọc danh sách "Buổi còn trống". */
+  const [groupSize, setGroupSize] = useState<number | null>(null);
+  const monthTop = useRef<HTMLDivElement>(null);
+  const cursor = focusDay ?? week;
+  const cursorMonth = cursor.slice(0, 7);
+  const [miniMonth, setMiniMonth] = useState(cursorMonth);
+  useEffect(() => setMiniMonth(cursorMonth), [cursorMonth]);
   const hmScroll = useRef<HTMLDivElement>(null);
   const hmCard = useRef<HTMLDivElement>(null);
   const tlCard = useRef<HTMLDivElement>(null);
@@ -912,6 +946,42 @@ function TourSchedule({
     setFocusDay(d);
     setOpen((s) => new Set([...s, w.slice(0, 7), addDays(w, 6).slice(0, 7)]));
   }, []);
+
+  const goTo = useCallback(
+    (d: string) => {
+      selectWeek(mondayOf(d), d);
+    },
+    [selectWeek],
+  );
+  useEffect(() => {
+    if (!pickedDay) return;
+    setView("month");
+    goTo(pickedDay.d);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pickedDay]);
+  const step = (dir: 1 | -1) => {
+    if (view === "day") goTo(addDays(cursor, dir));
+    else if (view === "week") selectWeek(addDays(week, 7 * dir), null);
+    else if (view === "month") goTo(`${addMonths(cursorMonth, dir)}-01`);
+    else goTo(`${Number(cursorMonth.slice(0, 4)) + dir}-01-01`);
+  };
+  const calTitle =
+    view === "day"
+      ? `${["Thứ 2", "Thứ 3", "Thứ 4", "Thứ 5", "Thứ 6", "Thứ 7", "Chủ nhật"][weekdayIdx(cursor)]}, ${toDMY(cursor)}`
+      : view === "week"
+        ? `Tuần ${dm(week)} – ${dm(addDays(week, 6))}/${addDays(week, 6).slice(0, 4)}`
+        : view === "month"
+          ? monthLabel(cursorMonth)
+          : `Năm ${cursorMonth.slice(0, 4)}`;
+  const tlDays = useMemo(() => (view === "day" ? [cursor] : Array.from({ length: 7 }, (_, i) => addDays(week, i))), [view, cursor, week]);
+  /* Phạm vi số liệu của chart "Số lượt tour theo sale" đi theo chế độ xem. */
+  useEffect(() => {
+    if (view === "month") {
+      setMScope("month");
+      setMMonth(cursorMonth);
+    } else if (view === "year") setMScope("all");
+    else setMScope("week");
+  }, [view, cursorMonth, week]);
 
   /* Giữ heatmap cao bằng timeline, và tự cuộn tới tuần đang chọn (không bắt người dùng tự tìm). */
   useLayoutEffect(() => {
@@ -1028,6 +1098,70 @@ function TourSchedule({
 
   const scopeText = scope === "week" ? `tuần ${dm(week)} – ${dm(addDays(week, 6))}` : scope === "month" ? monthLabel((focusDay ?? week).slice(0, 7)) : "toàn bộ lịch";
 
+  const monthHolidays = (m: string) => {
+    const ds = Object.keys(HOLIDAYS).filter((d) => d.startsWith(m)).sort();
+    const out: string[] = [];
+    for (let i = 0; i < ds.length; ) {
+      let j = i;
+      while (j + 1 < ds.length && HOLIDAYS[ds[j + 1] as string] === HOLIDAYS[ds[i] as string] && addDays(ds[j] as string, 1) === ds[j + 1]) j++;
+      const a = ds[i] as string;
+      const b = ds[j] as string;
+      out.push(`${i === j ? Number(a.slice(8)) : `${Number(a.slice(8))}–${Number(b.slice(8))}`}/${Number(a.slice(5, 7))} ${HOLIDAYS[a]}`);
+      i = j + 1;
+    }
+    return out;
+  };
+  /** Lịch tháng thu nhỏ: ô sm cho xem Năm, md cho cột trái. Bấm một ngày để nhảy tới ngày đó. */
+  const MiniMonth = ({ m, size }: { m: string; size: "sm" | "md" }) => (
+    <div>
+      <div className="grid grid-cols-7 text-center text-[10px] font-semibold text-muted-foreground">
+        {WEEKDAYS.map((w, i) => (
+          <span key={w} className={i === 6 ? "text-destructive" : undefined}>
+            {w}
+          </span>
+        ))}
+      </div>
+      <div className="grid grid-cols-7 gap-px">
+        {weeksOfMonth(m).flatMap((w) =>
+          Array.from({ length: 7 }, (_, i) => {
+            const d = addDays(w, i);
+            if (d.slice(0, 7) !== m) return <span key={d} />;
+            const v = dayMetricValue(infoCache(d), hmMetric);
+            const pp = metricPct(v);
+            const inWeek = view === "week" && d >= week && d <= addDays(week, 6);
+            const holiday = HOLIDAYS[d];
+            return (
+              <button
+                key={d}
+                type="button"
+                title={`${WEEKDAYS[i]} ${dm(d)}${holiday ? ` · ${holiday}` : ""}${v ? ` — ${fmtMetric(v, hmMetric)}` : ""}`}
+                onClick={() => {
+                  goTo(d);
+                  onFocusDay?.(d);
+                  if (view === "year") setView("day");
+                }}
+                className={cn(
+                  "flex items-center justify-center rounded-full text-[11px] tabular-nums hover:ring-1 hover:ring-primary",
+                  size === "md" ? "h-7" : "h-6",
+                  d === focusDay && view !== "year" && "ring-2 ring-primary",
+                  inWeek && "bg-primary/10",
+                )}
+                style={{
+                  background: pp ? mix(CHART_COLORS.primary, Math.max(pp, 25)) : undefined,
+                  color: d === today ? undefined : pp >= 70 ? "#fff" : holiday || i === 6 ? "var(--destructive)" : undefined,
+                  fontWeight: d === today || holiday ? 700 : undefined,
+                  ...(d === today ? { background: "var(--brand-accent)", color: "#fff" } : {}),
+                }}
+              >
+                {Number(d.slice(8))}
+              </button>
+            );
+          }),
+        )}
+      </div>
+    </div>
+  );
+
   const [a0, a1] = TOUR_RULES.axis;
   const span = a1 - a0;
 
@@ -1075,27 +1209,6 @@ function TourSchedule({
           </div>
         }
       />
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
-        <KpiCard label="Doanh thu dự kiến" value={mTot.n ? formatNumber(mTot.dt / 1_000_000, mTot.dt < 100_000_000 ? 1 : 0) : "—"} unit="tr" change={null} />
-        <KpiCard label={mScope === "week" ? "Số tour trong tuần" : mScope === "month" ? "Số tour trong tháng" : "Số tour"} value={formatNumber(mTot.n)} unit="tour" change={null} />
-        <KpiCard label="Số học sinh dự kiến" value={formatNumber(mTot.hs)} unit="HS" change={null} />
-        <KpiCard
-          label="Số học sinh thực tế"
-          value={mAct.n ? formatNumber(mAct.act) : "—"}
-          unit={mAct.n ? "HS" : undefined}
-          change={null}
-          subtitle={mAct.n && mAct.plan ? `Đạt ${formatNumber(Math.round((mAct.act / mAct.plan) * 100))}% so với dự kiến` : "Chưa có SL TT"}
-        />
-        <KpiCard label="Số Sale phụ trách" value={formatNumber(mSales.length)} unit="sale" change={null} />
-      </div>
-      <p className="-mt-2 text-xs text-muted-foreground">
-        Số liệu các card và chart Số lượt tour theo sale đang theo: <b>{scopeLabel}</b>.{" "}
-        {mScope !== "all" && (
-          <button type="button" className="underline" onClick={() => setMScope("all")}>
-            Xem toàn bộ thời gian
-          </button>
-        )}
-      </p>
 
       {school && (
         <section ref={schoolPanel} className="rounded-xl border border-primary/40 bg-card p-4 shadow-xs">
@@ -1153,215 +1266,220 @@ function TourSchedule({
         </section>
       )}
 
-      <div className="grid items-start gap-4 xl:grid-cols-[minmax(360px,5fr)_minmax(0,8fr)]">
-        {/* ---------------- Heatmap tháng → tuần ---------------- */}
-        <section ref={hmCard} className="rounded-xl border border-border bg-card p-4 shadow-xs">
-          <h2 className="text-sm font-semibold">Lịch tour theo Tháng</h2>
-          <p className="mt-0.5 text-xs text-muted-foreground">Bấm tên tháng để mở các tuần. Bấm một ngày hoặc một tuần để xem lịch bên cạnh.</p>
-          <div className="my-2 flex flex-wrap items-center justify-between gap-2">
+      <section className="rounded-xl border border-border bg-card p-4 shadow-xs">
+        {/* ---------------- Thanh công cụ kiểu Google Calendar ---------------- */}
+        <div className="mb-3 flex flex-wrap items-center gap-2">
+          <button type="button" className="rounded-full border border-border px-4 py-1.5 text-sm font-medium hover:bg-secondary" onClick={() => goTo(today)}>
+            Hôm nay
+          </button>
+          <div className="flex items-center">
+            <button type="button" aria-label="Trước" className="rounded-full p-1.5 hover:bg-secondary" onClick={() => step(-1)}>
+              <ChevronLeft className="size-5" />
+            </button>
+            <button type="button" aria-label="Sau" className="rounded-full p-1.5 hover:bg-secondary" onClick={() => step(1)}>
+              <ChevronRight className="size-5" />
+            </button>
+          </div>
+          <h2 className="text-lg font-semibold text-[var(--brand-dark)]">{calTitle}</h2>
+          <div className="ml-auto flex flex-wrap items-center gap-2">
             <div className="inline-flex items-center gap-1 rounded-lg border border-border bg-card p-1">
               {HEAT_METRICS.map((m) => (
                 <button
                   key={m.key}
                   type="button"
                   onClick={() => setHmMetric(m.key)}
-                  className={cn(
-                    "rounded-md px-2.5 py-1 text-xs font-medium transition-colors",
-                    hmMetric === m.key ? "bg-secondary text-secondary-foreground" : "text-muted-foreground hover:bg-secondary/60",
-                  )}
+                  className={cn("rounded-md px-2.5 py-1 text-xs font-medium transition-colors", hmMetric === m.key ? "bg-secondary text-secondary-foreground" : "text-muted-foreground hover:bg-secondary/60")}
                 >
                   {m.label}
                 </button>
               ))}
             </div>
-            <div className="flex flex-wrap items-center gap-3 text-[11px] text-muted-foreground">
-              {[18, 40, 70, 100].map((p) => (
-                <span key={p} className="inline-flex items-center gap-1">
-                  <i className="inline-block size-3 rounded-sm" style={{ background: mix(CHART_COLORS.primary, p) }} />
-                  {p === 18 ? "Thấp" : p === 100 ? "Cao" : ""}
-                </span>
+            <div className="inline-flex items-center gap-1 rounded-lg border border-border bg-card p-1" role="tablist" aria-label="Chế độ xem">
+              {(
+                [
+                  { k: "day", l: "Ngày" },
+                  { k: "week", l: "Tuần" },
+                  { k: "month", l: "Tháng" },
+                  { k: "year", l: "Năm" },
+                ] as const
+              ).map((v) => (
+                <button
+                  key={v.k}
+                  type="button"
+                  role="tab"
+                  aria-selected={view === v.k}
+                  onClick={() => setView(v.k)}
+                  className={cn("rounded-md px-3 py-1 text-xs font-semibold transition-colors", view === v.k ? "bg-[var(--brand-dark)] text-white" : "text-muted-foreground hover:bg-secondary/60")}
+                >
+                  {v.l}
+                </button>
               ))}
             </div>
           </div>
-          <div className="mb-2 flex flex-wrap items-center gap-3 text-[11px] text-muted-foreground">
-            <span className="inline-flex items-center gap-1">
-              <i className="size-2 rounded-full bg-[#2e9e5b]" /> Còn chỗ 2 buổi
-            </span>
-            <span className="inline-flex items-center gap-1">
-              <i className="size-2 rounded-full" style={{ background: WARN }} /> Còn chỗ 1 buổi
-            </span>
-            <span className="inline-flex items-center gap-1">
-              <i className="size-2 rounded-full bg-destructive" /> Full chỗ 2 buổi
-            </span>
-          </div>
-          <div ref={hmScroll} className="relative overflow-auto border-t border-border">
-            <table className="w-full min-w-[340px] border-separate border-spacing-[3px] text-xs">
-              <thead>
-                <tr>
-                  <th className="sticky top-0 z-10 w-24 bg-card py-1.5 text-left font-semibold text-muted-foreground">Tuần</th>
-                  {WEEKDAYS.map((w) => (
-                    <th key={w} className="sticky top-0 z-10 bg-card py-1.5 font-semibold text-muted-foreground">
+        </div>
+
+        <div className="grid items-start gap-4 lg:grid-cols-[236px_minmax(0,1fr)]">
+          {/* ---------------- Cột trái: tháng nhỏ + chú thích ---------------- */}
+          <aside className="space-y-3 lg:border-r lg:border-border lg:pr-4">
+            <div>
+              <div className="mb-1 flex items-center justify-between">
+                <b className="text-sm">{monthLabel(miniMonth)}</b>
+                <div className="flex">
+                  <button type="button" aria-label="Tháng trước" className="rounded-full p-1 hover:bg-secondary" onClick={() => setMiniMonth(addMonths(miniMonth, -1))}>
+                    <ChevronLeft className="size-4" />
+                  </button>
+                  <button type="button" aria-label="Tháng sau" className="rounded-full p-1 hover:bg-secondary" onClick={() => setMiniMonth(addMonths(miniMonth, 1))}>
+                    <ChevronRight className="size-4" />
+                  </button>
+                </div>
+              </div>
+              <MiniMonth m={miniMonth} size="md" />
+            </div>
+            <div className="space-y-1.5 text-[11px] text-muted-foreground">
+              <div className="flex items-center gap-1.5">
+                <i className="size-2 rounded-full bg-[#2e9e5b]" /> Còn 2 buổi
+                <i className="ml-1 size-2 rounded-full" style={{ background: WARN }} /> Còn 1 buổi
+                <i className="ml-1 size-2 rounded-full bg-destructive" /> Full
+              </div>
+              <div className="font-semibold text-destructive">CN / Lễ</div>
+            </div>
+            {monthHolidays(miniMonth).length > 0 && (
+              <p className="text-[11px] text-muted-foreground">
+                <b className="text-destructive">Lễ {monthLabel(miniMonth).toLowerCase()}:</b> {monthHolidays(miniMonth).join(" · ")}
+              </p>
+            )}
+          </aside>
+
+          {/* ---------------- Vùng chính ---------------- */}
+          <div className="min-w-0">
+            {view === "month" && (
+              <div ref={monthTop} className="scroll-mt-4">
+                <div className="grid grid-cols-7 border-b border-border pb-1 text-center text-[11px] font-semibold text-muted-foreground">
+                  {WEEKDAYS.map((w, i) => (
+                    <span key={w} className={i === 6 ? "text-destructive" : undefined}>
                       {w}
-                    </th>
+                    </span>
                   ))}
-                </tr>
-              </thead>
-              <tbody>
-                {heatMonths.map((m) => {
-                  const isOpen = open.has(m);
-                  const byHs = [0, 0, 0, 0, 0, 0, 0];
-                  const byTour = [0, 0, 0, 0, 0, 0, 0];
-                  const byDt = [0, 0, 0, 0, 0, 0, 0];
-                  dated.filter((r) => r.month === m && r.kind === "tour").forEach((r) => {
-                    const i = weekdayIdx(r.date as string);
-                    byHs[i] = (byHs[i] ?? 0) + r.students;
-                    byTour[i] = (byTour[i] ?? 0) + 1;
-                    byDt[i] = (byDt[i] ?? 0) + r.revenue;
-                  });
-                  const byMetric = hmMetric === "hs" ? byHs : hmMetric === "tour" ? byTour : byDt;
-                  const monthMax = Math.max(1, ...byMetric);
-                  const tours = byTour.reduce((a, b) => a + b, 0);
-                  const hs = byHs.reduce((a, b) => a + b, 0);
-                  const dtSum = byDt.reduce((a, b) => a + b, 0);
-                  const toggleMonth = () => {
-                    setMScope("month");
-                    setMMonth(m);
-                    setOpen((s) => {
-                      const n = new Set(s);
-                      if (n.has(m)) n.delete(m);
-                      else {
-                        n.add(m);
-                        if (week.slice(0, 7) !== m && addDays(week, 6).slice(0, 7) !== m) {
-                          const ws = weeksOfMonth(m);
-                          const w = ws.find((x) => dated.some((r) => (r.date as string) >= x && (r.date as string) <= addDays(x, 6))) ?? (ws[0] as string);
-                          setWeek(w);
-                          setFocusDay(null);
-                        }
-                      }
-                      return n;
-                    });
-                  };
-                  return (
-                    <Fragment key={m}>
-                      <tr className="cursor-pointer" onClick={toggleMonth} aria-expanded={isOpen}>
-                        <th className="whitespace-nowrap px-1 py-1.5 text-left font-semibold">
-                          <button type="button" className="text-left" onClick={(e) => { e.stopPropagation(); toggleMonth(); }}>
-                            <span className="inline-block w-3 text-muted-foreground">{isOpen ? "▾" : "▸"}</span> {monthLabel(m)}
-                            <span className="block pl-3 text-[11px] font-normal text-muted-foreground">
-                              {formatNumber(tours)} tour, {formatNumber(hs)} HS, {fTr(dtSum)}
-                            </span>
-                          </button>
-                        </th>
-                        {byMetric.map((v, i) => (
-                          <td
-                            key={i}
-                            className="py-1.5 text-center text-[11px]"
-                            style={{ background: v ? mix(CHART_COLORS.primary, 15 + Math.round((v / monthMax) * 85)) : "var(--secondary)", color: v / monthMax >= 0.6 ? "#fff" : undefined }}
-                            title={`${WEEKDAYS[i]} trong ${monthLabel(m)}: ${byTour[i]} tour, ${formatNumber(byHs[i] ?? 0)} HS, ${fTr(byDt[i] ?? 0)}`}
+                </div>
+                <div className="grid grid-cols-7 gap-[3px] pt-1">
+                  {weeksOfMonth(cursorMonth).flatMap((w) =>
+                    Array.from({ length: 7 }, (_, i) => {
+                      const d = addDays(w, i);
+                      const out = d.slice(0, 7) !== cursorMonth;
+                      const inf = infoCache(d);
+                      const v = dayMetricValue(inf, hmMetric);
+                      const pp = metricPct(v);
+                      const cap = TOUR_RULES.capacityWarn;
+                      const { sang, chieu } = buoiLoad(dated, d);
+                      const hasTour = sang > 0 || chieu > 0;
+                      const fullCount = (sang >= cap ? 1 : 0) + (chieu >= cap ? 1 : 0);
+                      const dotColor = fullCount === 2 ? "var(--destructive)" : fullCount === 1 ? WARN : "#2e9e5b";
+                      const holiday = HOLIDAYS[d];
+                      const blocked = sesInfo(model.cap, model.cfg, d, "S").excl || sesInfo(model.cap, model.cfg, d, "C").excl;
+                      const freeDay = !hasTour && !blocked && !holiday && !out && d >= today && i < 6;
+                      const slotLabel = fullCount === 2 ? "Full chỗ 2 buổi" : fullCount === 1 ? "Còn chỗ 1 buổi" : "Còn chỗ 2 buổi";
+                      const red = holiday || i === 6;
+                      return (
+                        <button
+                          key={d}
+                          type="button"
+                          onClick={() => {
+                            goTo(d);
+                            onFocusDay?.(d);
+                          }}
+                          title={`${WEEKDAYS[i]} ${dm(d)}${holiday ? ` · ${holiday}` : ""} — ${slotLabel}${hasTour ? `. Sáng ${formatNumber(sang)}/${cap}, chiều ${formatNumber(chieu)}/${cap} HS` : " (chưa có tour)"}`}
+                          className={cn("relative flex h-[98px] flex-col items-center justify-center rounded-md border text-center transition-colors hover:border-primary", d === focusDay ? "border-2 border-primary shadow-[0_0_0_3px_var(--brand-support)]" : "border-border", d === today && d !== focusDay && "border-primary/60", out && "opacity-35")}
+                          style={{
+                                                        boxShadow: schoolDays.has(d) ? "inset 0 0 0 2px #E36511" : undefined,
+                          }}
+                        >
+                          {!out && <span className="absolute right-1.5 top-1.5 size-1.5 rounded-full" style={{ background: dotColor }} />}
+                          <span
+                            className={cn("flex size-7 items-center justify-center rounded-full text-[15px] font-semibold leading-none", d === today && "text-white")}
+                            style={d === today ? { background: "var(--brand-accent)" } : red ? { color: "var(--destructive)" } : undefined}
                           >
-                            <b className="block text-xs">{fmtMetric(v, hmMetric) || "–"}</b>
-                          </td>
-                        ))}
-                      </tr>
-                      {isOpen &&
-                        weeksOfMonth(m).map((w) => {
-                          const isSel = w === week;
-                          return (
-                            <tr key={`${m}-${w}`} data-w={w}>
-                              <th
-                                className={cn(
-                                  "cursor-pointer whitespace-nowrap rounded px-1 text-left text-xs font-normal text-muted-foreground",
-                                  isSel && "bg-primary/10 font-semibold text-secondary-foreground",
-                                )}
-                                onClick={() => selectWeek(w, null)}
-                              >
-                                <button type="button">{dm(w)}–{dm(addDays(w, 6))}</button>
-                              </th>
-                              {Array.from({ length: 7 }, (_, i) => {
-                                const d = addDays(w, i);
-                                const inf = infoCache(d);
-                                const v = dayMetricValue(inf, hmMetric);
-                                const pct = metricPct(v);
-                                const out = d.slice(0, 7) !== m;
-                                const isFocus = isSel && d === focusDay;
-                                const cap = TOUR_RULES.capacityWarn;
-                                const { sang, chieu } = buoiLoad(dated, d);
-                                const hasTour = sang > 0 || chieu > 0;
-                                const fullCount = (sang >= cap ? 1 : 0) + (chieu >= cap ? 1 : 0);
-                                const dotColor = fullCount === 2 ? "var(--destructive)" : fullCount === 1 ? WARN : "#2e9e5b";
-                                const slotLabel = fullCount === 2 ? "Full chỗ 2 buổi" : fullCount === 1 ? "Còn chỗ 1 buổi" : "Còn chỗ 2 buổi";
-                                const statusText = !hasTour
-                                  ? `${slotLabel} (chưa có tour)`
-                                  : `${slotLabel}. Sáng: ${formatNumber(sang)}/${cap} ${sang >= cap ? "(Full)" : `(còn ${formatNumber(cap - sang)} HS)`} · Chiều: ${formatNumber(chieu)}/${cap} ${chieu >= cap ? "(Full)" : `(còn ${formatNumber(cap - chieu)} HS)`}`;
-                                return (
-                                  <td
-                                    key={d}
-                                    className={cn(
-                                      "relative h-11 cursor-pointer rounded-none border p-0 text-center align-middle",
-                                      isSel ? "border-primary" : "border-border",
-                                      out && "opacity-40",
-                                    )}
-                                    style={{
-                                      background: pct ? mix(CHART_COLORS.primary, pct) : "transparent",
-                                      color: pct >= 70 ? "#fff" : undefined,
-                                      boxShadow: isFocus ? "inset 0 0 0 2px var(--foreground)" : schoolDays.has(d) ? "inset 0 0 0 2px #E36511" : undefined,
-                                    }}
-                                    title={`${WEEKDAYS[i]} ${dm(d)} — ${statusText}`}
-                                    onClick={() => selectWeek(w, d)}
-                                  >
-                                    <span
-                                      className={cn("absolute left-1 top-0.5 text-[10px]", d === today && "rounded px-1 text-white")}
-                                      style={d === today ? { background: WARN } : { opacity: 0.8 }}
-                                    >
-                                      {Number(d.slice(8))}
-                                    </span>
-                                    <span className="absolute right-1 top-1 size-2 rounded-full" style={{ background: dotColor }} />
-                                    <span className="text-[13px] font-semibold tabular-nums">{fmtMetric(v, hmMetric)}</span>
-                                  </td>
-                                );
-                              })}
-                            </tr>
-                          );
-                        })}
-                    </Fragment>
+                            {Number(d.slice(8))}
+                          </span>
+                          <span className="mt-0.5 h-3.5 text-[11px] leading-none tabular-nums opacity-80">{fmtMetric(v, hmMetric)}</span>
+                          {!out && <SesBars model={model} date={d} size={groupSize} light={false} />}
+                        </button>
+                      );
+                    }),
+                  )}
+                </div>
+                <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-muted-foreground">
+                  <span>S = buổi sáng, C = buổi chiều; thanh là số HS đã xếp trên sức chứa {model.cfg.cap} HS.</span>
+                  {CAP_LEGEND.map((l) => (
+                    <span key={l.label} className="inline-flex items-center gap-1.5">
+                      <i className="inline-block h-2.5 w-3.5 rounded-[3px]" style={l.style} />
+                      {l.label}
+                    </span>
+                  ))}
+                  {groupSize ? (
+                    <span className="inline-flex items-center gap-1.5">
+                      <i className="inline-block h-2.5 w-3.5 rounded-[3px] outline-dashed outline-2 outline-[#1E8E5A]" />
+                      Đủ chỗ cho đoàn
+                    </span>
+                  ) : null}
+                </div>
+                {monthHolidays(cursorMonth).length > 0 && (
+                  <p className="mt-2 text-[11px] text-muted-foreground">
+                    <b className="text-destructive">Ngày lễ:</b> {monthHolidays(cursorMonth).join(" · ")}
+                  </p>
+                )}
+                <DayDetail model={model} date={focusDay ?? today} />
+                <FreeSlotList
+                  model={model}
+                  size={groupSize}
+                  setSize={setGroupSize}
+                  onPick={(d) => {
+                    goTo(d);
+                    onFocusDay?.(d);
+                    monthTop.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+                  }}
+                />
+              </div>
+            )}
+
+            {view === "year" && (
+              <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+                {Array.from({ length: 12 }, (_, k) => `${cursorMonth.slice(0, 4)}-${String(k + 1).padStart(2, "0")}`).map((m) => {
+                  const ms = dated.filter((r) => r.month === m && r.kind === "tour");
+                  return (
+                    <div key={m}>
+                      <button
+                        type="button"
+                        className="mb-1 flex w-full items-baseline justify-between text-left hover:text-primary"
+                        onClick={() => {
+                          goTo(`${m}-01`);
+                          setView("month");
+                        }}
+                      >
+                        <b className="text-sm">{monthLabel(m)}</b>
+                        <span className="text-[11px] text-muted-foreground">{ms.length ? `${ms.length} tour · ${formatNumber(ms.reduce((a, r) => a + r.students, 0))} HS` : ""}</span>
+                      </button>
+                      <MiniMonth m={m} size="sm" />
+                    </div>
                   );
                 })}
-              </tbody>
-            </table>
-          </div>
-        </section>
+              </div>
+            )}
 
-        {/* ---------------- Timeline 7 ngày của tuần đang chọn ---------------- */}
-        <section ref={tlCard} className="rounded-xl border border-border bg-card p-4 shadow-xs">
-          <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-            <div>
-              <h2 className="text-sm font-semibold">
-                Lịch tuần {dm(week)} – {dm(addDays(week, 6))}/{addDays(week, 6).slice(0, 4)}
-              </h2>
-              <p className="mt-0.5 text-xs text-muted-foreground">
-                {formatNumber(wk.tours)} tour, {formatNumber(wk.hs)} HS. Cạnh phải nét đứt: giờ kết thúc tự suy ra theo rule.
-              </p>
-            </div>
-            <div className="flex gap-1.5">
-              <button type="button" className="inline-flex items-center gap-1 rounded-md border border-border bg-card px-2.5 py-1 text-xs hover:bg-secondary" onClick={() => selectWeek(addDays(week, -7), null)}>
-                <ChevronLeft className="size-3.5" /> Tuần trước
-              </button>
-              <button type="button" className="rounded-md border border-border bg-card px-2.5 py-1 text-xs hover:bg-secondary" onClick={() => selectWeek(mondayOf(today), today)}>
-                Tuần này
-              </button>
-              <button type="button" className="inline-flex items-center gap-1 rounded-md border border-border bg-card px-2.5 py-1 text-xs hover:bg-secondary" onClick={() => selectWeek(addDays(week, 7), null)}>
-                Tuần sau <ChevronRight className="size-3.5" />
-              </button>
-              <button
-                type="button"
-                className={cn("rounded-md border px-2.5 py-1 text-xs hover:bg-secondary", detailOpen ? "border-[var(--brand-accent)] text-[var(--brand-accent)]" : "border-border")}
-                onClick={() => setDetailOpen((v) => !v)}
-              >
-                Chi tiết tour {detailOpen ? "▸ ẩn" : "▸ hiện"}
-              </button>
-            </div>
-          </div>
-
+            {(view === "week" || view === "day") && (
+              <div ref={tlCard}>
+                <p className="mb-2 text-xs text-muted-foreground">
+                  {view === "week"
+                    ? `${formatNumber(wk.tours)} tour, ${formatNumber(wk.hs)} HS trong tuần.`
+                    : `${formatNumber(infoCache(cursor).tours)} tour, ${formatNumber(infoCache(cursor).load)} HS trong ngày.`}{" "}
+                  Cạnh dưới nét đứt: giờ kết thúc tự suy ra theo rule.
+                  <button
+                    type="button"
+                    className={cn("ml-2 rounded-md border px-2 py-0.5 hover:bg-secondary", detailOpen ? "border-[var(--brand-accent)] text-[var(--brand-accent)]" : "border-border")}
+                    onClick={() => setDetailOpen((v) => !v)}
+                  >
+                    Chi tiết tour {detailOpen ? "▸ ẩn" : "▸ hiện"}
+                  </button>
+                </p>
           {focusDay && (
             <div className="mb-3 rounded-lg border border-border bg-secondary/30 p-3">
               <p className="mb-2 text-xs font-semibold">
@@ -1405,13 +1523,14 @@ function TourSchedule({
             </div>
           )}
 
+
           <div className={cn("grid gap-3", detailOpen ? "lg:grid-cols-[minmax(0,1fr)_200px]" : "grid-cols-1")}>
             <div className="min-w-0">
               {/* Cột = thứ, hàng = giờ */}
-              <div className="grid grid-cols-[40px_repeat(7,minmax(0,1fr))] text-[11px]">
+              <div className="grid text-[11px]" style={{ gridTemplateColumns: `40px repeat(${tlDays.length}, minmax(0,1fr))` }}>
                 <span />
-                {weekDays.map((d, i) => {
-                  const inf = weekInfos[i] as DayInfo;
+                {tlDays.map((d) => {
+                  const inf = infoCache(d);
                   return (
                     <button
                       key={d}
@@ -1420,7 +1539,7 @@ function TourSchedule({
                       className={cn("border-l border-border px-1 pb-1 text-left leading-tight", d === focusDay && "bg-primary/5")}
                     >
                       <b className="text-[12px]">
-                        {WEEKDAYS[i]} {dm(d)}
+                        {WEEKDAYS[weekdayIdx(d)]} {dm(d)}
                       </b>
                       {d === today && (
                         <span className="ml-1 inline-block rounded-full border px-1 text-[9px]" style={{ borderColor: WARN, color: WARN }}>
@@ -1432,7 +1551,7 @@ function TourSchedule({
                   );
                 })}
               </div>
-              <div className="relative grid grid-cols-[40px_repeat(7,minmax(0,1fr))] border-t border-border">
+              <div className="relative grid border-t border-border" style={{ gridTemplateColumns: `40px repeat(${tlDays.length}, minmax(0,1fr))` }}>
                 {a0 < 12 && a1 > 12 && (
                   <div
                     className="pointer-events-none absolute inset-x-0 z-10 border-t-2 border-dashed"
@@ -1447,8 +1566,8 @@ function TourSchedule({
                     </span>
                   ))}
                 </div>
-                {weekDays.map((d, i) => {
-                  const inf = weekInfos[i] as DayInfo;
+                {tlDays.map((d) => {
+                  const inf = infoCache(d);
                   const bars = inf.items
                     .filter((r) => kinds.has(r.kind) && r.start !== null && r.end !== null)
                     .sort((x, y) => (x.start as number) - (y.start as number) || (y.end as number) - (x.end as number));
@@ -1521,217 +1640,13 @@ function TourSchedule({
               </aside>
             )}
           </div>
-        </section>
-      </div>
-
-      <div className="grid gap-4 xl:grid-cols-2">
-        <Panel title="Số lượt tour theo sale" subtitle={`Số liệu theo ${scopeLabel}. Bấm tháng hoặc tuần ở lịch bên trên để xem số của tháng/tuần đó.`} isEmpty={bySaleTop.length === 0}>
-          <ResponsiveContainer width="100%" height={Math.max(220, bySaleTop.length * 34 + 40)}>
-            <BarChart data={bySaleTop} layout="vertical" margin={{ top: 4, right: 36, left: 8, bottom: 0 }}>
-              <CartesianGrid strokeDasharray="3 3" stroke={CHART_COLORS.grid} horizontal={false} />
-              <XAxis type="number" {...axisProps} allowDecimals={false} />
-              <YAxis type="category" dataKey="name" {...axisProps} width={100} tick={YCategoryTick} />
-              <Tooltip
-                cursor={{ fill: "var(--secondary)" }}
-                content={({ active, payload }) => {
-                  if (!active || !payload?.length) return null;
-                  const g = payload[0]?.payload as Grp & { members?: Grp[] };
-                  return (
-                    <TooltipBox label={g.name}>
-                      <TooltipRow color={OC.tour} name="Số lượt tour" value={g.n} unit="tour" share={mTot.n ? (g.n / mTot.n) * 100 : undefined} />
-                      <TooltipRow color={OC.hs} name="Số học sinh" value={g.hs} unit="HS" share={mTot.hs ? (g.hs / mTot.hs) * 100 : undefined} />
-                      <TooltipRow color={OC.dt} name="Doanh thu dự kiến" value={g.dt} share={mTot.dt ? (g.dt / mTot.dt) * 100 : undefined} />
-                      {g.members && g.members.length > 0 && (
-                        <div className="mt-1.5 border-t border-dashed border-border pt-1.5">
-                          <p className="mb-1 text-muted-foreground">Chi tiết {g.members.length} sale còn lại:</p>
-                          {g.members.map((m) => (
-                            <p key={m.name} className="flex justify-between gap-3">
-                              <span>{m.name}</span>
-                              <span className="tabular-nums">
-                                {formatNumber(m.n)} tour ({g.n ? formatNumber(Math.round((m.n / g.n) * 100)) : 0}%)
-                              </span>
-                            </p>
-                          ))}
-                        </div>
-                      )}
-                    </TooltipBox>
-                  );
-                }}
-              />
-              <Bar dataKey="n" fill={OC.tour} radius={[0, 4, 4, 0]}>
-                {bySaleTop.map((g) => (
-                  <Cell key={g.name} fill={g.name === "Các sales còn lại" ? CHART_COLORS.axis : OC.tour} />
-                ))}
-                <LabelList dataKey="n" position="right" formatter={(v: number) => formatNumber(v)} style={{ fontSize: 10, fill: CHART_COLORS.axis }} />
-              </Bar>
-            </BarChart>
-          </ResponsiveContainer>
-        </Panel>
-        <Panel title="Các tour chưa chốt ngày" subtitle="Tour đã có trong lịch nhưng chưa xác định ngày, chưa hiện được trên lịch." isEmpty={undatedInRange.length === 0}>
-          <div className="max-h-72 overflow-auto">
-            <table className="w-full text-xs">
-              <thead className="sticky top-0 bg-card text-muted-foreground">
-                <tr>
-                  {["Tháng - Năm", "Tên trường", "Sale phụ trách", "Tiến độ", "Số học sinh"].map((h, i) => (
-                    <th key={h} className={cn("whitespace-nowrap border-b border-border px-1.5 py-2 font-medium", i === 4 ? "text-right" : "text-left")}>
-                      {h}
-                    </th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {undatedInRange.map((r) => (
-                  <tr key={r.id} className="border-b border-border">
-                    <td className="whitespace-nowrap px-1.5 py-1.5">
-                      {r.month.slice(5, 7)} - {r.month.slice(0, 4)}
-                    </td>
-                    <td className="px-1.5 py-1.5 font-medium">
-                      <button type="button" className="text-left text-primary underline-offset-2 hover:underline" title="Xem tất cả lịch tour của trường" onClick={() => onSchool({ key: unitKeyOf(r), name: r.schoolName })}>
-                        {r.schoolName}
-                      </button>
-                    </td>
-                    <td className="px-1.5 py-1.5">{r.sale ?? ""}</td>
-                    <td className="px-1.5 py-1.5">{r.status}</td>
-                    <td className="px-1.5 py-1.5 text-right tabular-nums">{r.students ? formatNumber(r.students) : ""}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </Panel>
-      </div>
-
-      <SlotFinder items={allItems} today={today} onPickDay={(d) => selectWeek(mondayOf(d), d)} />
-
-      <section className="rounded-xl border border-border bg-card p-4 shadow-xs">
-        <div className="mb-2 flex flex-wrap items-start justify-between gap-3">
-          <div>
-            <h2 className="text-sm font-semibold">Chi tiết tour</h2>
-            <p className="mt-0.5 text-xs text-muted-foreground">
-              {tableRows.length} dòng, {scopeText}. Bấm một dòng để xem trên lịch.
-            </p>
-          </div>
-          <div className="flex flex-wrap items-center gap-3">
-            <div className="inline-flex overflow-hidden rounded-md border border-border" role="group" aria-label="Phạm vi bảng">
-              {(
-                [
-                  ["week", "Tuần đang chọn"],
-                  ["month", "Cả tháng"],
-                  ["all", "Toàn bộ"],
-                ] as const
-              ).map(([k, l]) => (
-                <button
-                  key={k}
-                  type="button"
-                  aria-pressed={scope === k}
-                  onClick={() => setScope(k)}
-                  className={cn("border-r border-border px-2.5 py-1 text-xs last:border-r-0", scope === k ? "bg-primary text-primary-foreground" : "bg-card hover:bg-secondary")}
-                >
-                  {l}
-                </button>
-              ))}
-            </div>
-            <label className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
-              <input type="checkbox" checked={onlyTT} onChange={(e) => setOnlyTT(e.target.checked)} /> Chỉ tour có SL TT
-            </label>
-            <input
-              type="search"
-              value={q}
-              onChange={(e) => setQ(e.target.value)}
-              placeholder="Tìm trường hoặc sale"
-              aria-label="Tìm trường hoặc sale"
-              className="h-8 rounded-md border border-input bg-card px-2.5 text-xs"
-            />
+              </div>
+            )}
           </div>
         </div>
-        <div className="max-h-[480px] overflow-auto">
-          <table className="w-full min-w-[1040px] text-xs">
-            <thead className="sticky top-0 bg-card text-muted-foreground">
-              <tr>
-                {["Ngày", "Khung giờ", "Trường", "Khối", "Sale", "SL HS", "SL TT", "Chênh", "Giá vé", "DT dự kiến", "Tiến độ", "Lưu ý"].map((h, i) => (
-                  <th key={h} className={cn("whitespace-nowrap border-b border-border px-1.5 py-2 font-medium", i >= 5 && i <= 9 ? "text-right" : "text-left")}>
-                    {h}
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {tableRows.length === 0 ? (
-                <tr>
-                  <td colSpan={12} className="py-8 text-center text-muted-foreground">
-                    {EMPTY_TEXT}
-                  </td>
-                </tr>
-              ) : (
-                tableRows.map((r) => {
-                  const diff = r.actualStudents !== null ? r.actualStudents - r.students : null;
-                  return (
-                    <tr
-                      key={r.id}
-                      className={cn("border-b border-border align-top hover:bg-secondary/60", r.date && "cursor-pointer", selId === r.id && "bg-primary/10")}
-                      onClick={() => {
-                        if (!r.date) return;
-                        setSelId(r.id);
-                        selectWeek(mondayOf(r.date), r.date);
-                        tlCard.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
-                      }}
-                    >
-                      <td className="whitespace-nowrap px-1.5 py-1.5">
-                        {r.date ? `${WEEKDAYS[weekdayIdx(r.date)]} ${toDMY(r.date)}` : <span style={{ color: WARN }}>Chưa có ngày</span>}
-                      </td>
-                      <td className="whitespace-nowrap px-1.5 py-1.5">{r.start !== null && r.end !== null ? `${hhmm(r.start)}–${hhmm(r.end)}${r.endAssumed ? "*" : ""}` : (r.timeRaw ?? "—")}</td>
-                      <td className="px-1.5 py-1.5">
-                        <button
-                          type="button"
-                          className="text-left font-medium text-primary underline-offset-2 hover:underline"
-                          title="Xem tất cả lịch tour của trường"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            onSchool({ key: unitKeyOf(r), name: r.schoolName });
-                          }}
-                        >
-                          {r.schoolName}
-                        </button>
-                        {r.kind !== "tour" && <span className="ml-1 rounded-full border border-border px-1.5 text-[10px] text-muted-foreground">{KIND_LABEL[r.kind]}</span>}
-                      </td>
-                      <td className="px-1.5 py-1.5">{r.grade ?? ""}</td>
-                      <td className="px-1.5 py-1.5">{r.sale ?? ""}</td>
-                      <td className="px-1.5 py-1.5 text-right tabular-nums">
-                        {formatNumber(r.students)}
-                      </td>
-                      <td className="px-1.5 py-1.5 text-right tabular-nums">{r.actualStudents !== null ? formatNumber(r.actualStudents) : ""}</td>
-                      <td className={cn("px-1.5 py-1.5 text-right tabular-nums", diff !== null && diff < 0 && "text-destructive")}>
-                        {diff !== null ? `${diff > 0 ? "+" : ""}${formatNumber(diff)}` : ""}
-                      </td>
-                      <td className="px-1.5 py-1.5 text-right tabular-nums">{r.price ? fK(r.price) : ""}</td>
-                      <td className="px-1.5 py-1.5 text-right tabular-nums">{r.revenue ? formatShort(r.revenue) : ""}</td>
-                      <td className="px-1.5 py-1.5">{r.status}</td>
-                      <td className="min-w-52 px-1.5 py-1.5">
-                        {r.flags
-                          .filter((f) => !f.startsWith("Không có giờ"))
-                          .map((f) => (
-                            <span key={f} className="mb-0.5 mr-1 inline-block rounded-full border px-1.5 text-[10px]" style={{ borderColor: WARN, color: WARN }}>
-                              {f}
-                            </span>
-                          ))}
-                        {(r.note || r.note2) && <span className="block text-[11px] text-muted-foreground">{[r.note, r.note2].filter(Boolean).join(" | ")}</span>}
-                      </td>
-                    </tr>
-                  );
-                })
-              )}
-            </tbody>
-          </table>
-        </div>
-        <p className="mt-1.5 text-[11px] text-muted-foreground">* Giờ kết thúc tự suy ra theo rule vì khung giờ gốc không có giờ kết thúc.</p>
       </section>
 
-      <details className="rounded-xl border border-border bg-card p-4 shadow-xs">
-        <summary className="cursor-pointer text-sm font-semibold">Bảng đầy đủ các cột gốc (xuất CSV)</summary>
-        <div className="mt-3">
-          <FactTable title="Lịch tour B2B, toàn bộ cột" subtitle={`Phạm vi: ${scopeText}. Chọn cột hiển thị và xuất dữ liệu.`} columns={FULL_COLUMNS} rows={tableRows} fileName="b2b-lich-tour-chi-tiet" />
-        </div>
-      </details>
+      <SlotFinder items={allItems} today={today} onPickDay={(d) => selectWeek(mondayOf(d), d)} />
     </div>
   );
 }
@@ -1815,3 +1730,14 @@ const FULL_COLUMNS: Column<TourItem>[] = [
   { key: "tenKhachHang", header: "TenKhachHang", render: (r) => r.tenKhachHang ?? "—" },
   { key: "flags", header: "Lưu ý dữ liệu", render: (r) => r.flags.join("; ") },
 ];
+
+/** Trang dạng bảng của Lịch tour: toàn bộ cột gốc, có tìm kiếm, lọc cột, sắp xếp, ẩn/hiện cột, xuất file. */
+export function TourTableView({ linkIds }: { linkIds?: Set<string> | null }) {
+  const today = useMemo(() => todayVN(), []);
+  const rows = useMemo(() => {
+    const all = enrichTours(tourRows, today);
+    const l = linkIds ? all.filter((r) => linkIds.has(customerOf(r).id)) : all;
+    return l.slice().sort((a, b) => (a.date ?? `${a.month}-99`).localeCompare(b.date ?? `${b.month}-99`) || (a.start ?? 0) - (b.start ?? 0));
+  }, [today, linkIds]);
+  return <DataTableView columns={FULL_COLUMNS} rows={rows} fileName="b2b-lich-tour-chi-tiet" />;
+}

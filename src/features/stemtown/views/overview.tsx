@@ -64,6 +64,7 @@ import {
   type CompareMode,
 } from "@/features/stemtown/lib/compare";
 import { formatCurrency, formatNumber, formatPercent, formatShort } from "@/features/stemtown/lib/format";
+import { cn } from "@/lib/utils";
 import { cellFill, matchSel, useCrossFilter } from "@/features/stemtown/lib/cross-filter";
 
 const CROSS_LABELS = {
@@ -83,6 +84,22 @@ const CROSS_LABELS = {
 const regionLabel = (name: string) => (name === "STEMTOWN HCM" ? "B2C STEM TOWN HCM" : name);
 
 
+function SideLegend({ rows }: { rows: { name: string; value: number }[] }) {
+  return (
+    <ul className="grid min-w-0 flex-1 gap-2.5">
+      {rows.map((r, i) => (
+        <li key={r.name} className="min-w-0 text-xs" title={r.name}>
+          <div className="flex items-center gap-1.5">
+            <span className="size-2.5 shrink-0 rounded-full" style={{ background: DONUT_COLORS[i % DONUT_COLORS.length] as string }} />
+            <span className="truncate text-muted-foreground">{r.name}</span>
+          </div>
+          <div className="pl-4 font-medium tabular-nums">{formatShort(r.value)}</div>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 export function OverviewPage() {
   const [filters, setFilters] = useState<Filters>(defaultFilters);
   const { sel, toggle, clear, clearAll, chips } = useCrossFilter(CROSS_LABELS);
@@ -90,6 +107,7 @@ export function OverviewPage() {
   const [compareMode, setCompareMode] = useState<CompareMode>("none");
   const compare: CompareMode = isCompareValid(filters.timeUnit, compareMode) ? compareMode : "none";
   const [dataVersion, setDataVersion] = useState(0);
+  const [catMetric, setCatMetric] = useState<"revenue" | "qty">("revenue");
 
   // Đồng bộ dữ liệu B2B đã import (nếu có) để trang Tổng quan dùng chung với trang B2B
   useEffect(() => {
@@ -236,6 +254,18 @@ export function OverviewPage() {
       else truongCount += 1;
     }
 
+    const custMap = new Map<string, number>();
+    for (const r of b2c) {
+      const k = r.customerName || r.phone;
+      if (!k || k === "Không xác định") continue;
+      custMap.set(k, (custMap.get(k) ?? 0) + r.revenue);
+    }
+    for (const r of b2b) {
+      const k = r.customerName || r.schoolName;
+      custMap.set(k, (custMap.get(k) ?? 0) + r.revenueNet);
+    }
+    const top5 = toSortedPairs(custMap).slice(0, 5);
+
     const topCat = byCategory[0];
     const bestBucket = timeline.slice().sort((a, b) => b.total - a.total)[0];
     const insights = [
@@ -269,6 +299,7 @@ export function OverviewPage() {
       timeline,
       byCategory,
       qtyByCategory,
+      top5,
       byBranch,
       products,
       customers,
@@ -282,6 +313,7 @@ export function OverviewPage() {
     };
   }, [filters, sel, compare, dataVersion]);
 
+  const catData = catMetric === "qty" ? data.qtyByCategory : data.byCategory;
   const tableRows = data.byCategory;
   const columns: Column<{ name: string; value: number }>[] = [
     { key: "cat", header: "Danh mục sản phẩm", render: (r) => r.name },
@@ -297,7 +329,7 @@ export function OverviewPage() {
   return (
     <DashboardShell
       title="Tổng quan doanh thu"
-      description="Doanh nghiệp đang thế nào: quy mô doanh thu, cơ cấu B2B/B2C và xu hướng theo thời gian."
+      description=""
       tableView={<DataTableView columns={columns} rows={tableRows} fileName="tong-quan-doanh-thu" />}
     >
       <FilterBar
@@ -309,7 +341,7 @@ export function OverviewPage() {
       />
 
 
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
+      <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,2.2fr)]">
         <KpiCard
           label="Tổng doanh thu"
           numeric={data.total}
@@ -324,85 +356,47 @@ export function OverviewPage() {
           ]}
         />
         <KpiCard
-          label="Doanh thu B2B"
-          numeric={data.revB2B}
+          label="Thực thu vs Công nợ"
+          numeric={data.revB2C + Math.max(0, data.revB2B - data.debt)}
           format={(n) => formatCurrency(n)}
           change={null}
           subtitle={"\n"}
           icon={<Building2 className="size-4" />}
           subMetrics={[
-            {
-              label: "Doanh thu Gross",
-              value: formatCurrency(data.grossB2B),
-              belowText: targetSubMetric(data.grossB2B, data.targetB2BOv).value,
-            },
-            {
-              label: "Doanh thu Net",
-              value: formatCurrency(data.revB2B),
-              belowText: targetSubMetric(data.revB2B, data.targetB2BOv).value,
-            },
-            { label: "Số khách hàng Trường", value: `${formatNumber(data.truongCount)} trường` },
-            {
-              label: "Số khách hàng Công ty",
-              value: `${formatNumber(data.congTyCount)} công ty`,
-              valueStyle: { color: COMPANY_COLOR },
-            },
-            {
-              ...targetSubMetric(
-                data.b2bStudents,
-                data.targetCustomersB2BOv,
-                (n) => `${formatNumber(Math.round(n))} khách hàng`,
-              ),
-              label: "% đạt Target (vé đoàn)",
-            },
+            { label: "Doanh thu B2C", value: formatCurrency(data.revB2C) },
+            { label: "Thực thu B2B", value: formatCurrency(Math.max(0, data.revB2B - data.debt)) },
+            { label: "Công nợ B2B", value: formatCurrency(data.debt), valueStyle: { color: "var(--destructive)" } },
           ]}
         />
-        <KpiCard
-          label="Doanh thu B2C"
-          numeric={data.revB2C}
-          format={(n) => formatCurrency(n)}
-          change={null}
-          subtitle={"\n"}
-          icon={<ShoppingCart className="size-4" />}
-          subMetrics={[
-            { label: "Số khách hàng (có SĐT)", value: `${formatNumber(data.customers)} khách` },
-            { ...targetSubMetric(data.revB2C, data.targetB2COv), label: "% đạt Target doanh thu" },
-            {
-              ...targetSubMetric(
-                data.customers,
-                data.targetStudentsB2COv,
-                (n) => `${formatNumber(Math.round(n))} khách`,
-              ),
-              label: "% đạt Target học sinh",
-            },
-          ]}
-        />
-        <KpiCard
-          label="Tổng số sản phẩm"
-          numeric={data.products}
-          format={(n) => formatNumber(Math.round(n))}
-          unit="sản phẩm"
-          change={null}
-          subtitle={"\n"}
-          icon={<Package className="size-4" />}
-        />
-        <KpiCard
-          label="Tổng biên bản B2B"
-          numeric={data.b2b.length}
-          format={(n) => formatNumber(Math.round(n))}
-          unit="biên bản"
-          change={null}
-          subtitle={"\n"}
-          icon={<ReceiptText className="size-4" />}
-        />
+        <Panel title="Top 5 khách hàng chi tiêu nhiều nhất" code="CH-OV-01" isEmpty={data.top5.length === 0}>
+          <ResponsiveContainer width="100%" height={Math.max(150, data.top5.length * 34)}>
+            <BarChart data={data.top5} layout="vertical" margin={{ top: 4, right: 56, left: 8, bottom: 0 }}>
+              <CartesianGrid strokeDasharray="3 3" stroke={CHART_COLORS.grid} horizontal={false} />
+              <XAxis type="number" {...axisProps} tickFormatter={shortLabel} />
+              <YAxis type="category" dataKey="name" {...axisProps} width={170} tickFormatter={(v: string) => (v.length > 26 ? `${v.slice(0, 26)}…` : v)} />
+              <Tooltip
+                cursor={{ fill: "var(--secondary)" }}
+                content={({ active, payload, label }) =>
+                  active && payload?.length ? (
+                    <TooltipBox label={String(label)}>
+                      <TooltipRow name="Chi tiêu" value={Number(payload[0]?.value ?? 0)} />
+                    </TooltipBox>
+                  ) : null
+                }
+              />
+              <Bar dataKey="value" fill={CHART_COLORS.primary} radius={[0, 4, 4, 0]}>
+                <LabelList dataKey="value" position="right" formatter={(v: number) => formatShort(v)} style={{ fontSize: 10, fill: CHART_COLORS.axis }} />
+              </Bar>
+            </BarChart>
+          </ResponsiveContainer>
+        </Panel>
       </div>
 
-      <div className="grid gap-4 xl:grid-cols-3">
+      <div className="grid gap-4">
         <Panel
           title="Doanh thu theo thời gian"
           subtitle={"\n"}
-          code="CH-OV-01"
-          className="xl:col-span-2"
+          code="CH-OV-02"
           isEmpty={data.timeline.length === 0}
           action={
             <CompareToggle unit={filters.timeUnit} mode={compare} onChange={setCompareMode} />
@@ -502,21 +496,87 @@ export function OverviewPage() {
             </ComposedChart>
           </ResponsiveContainer>
         </Panel>
+      </div>
+
+      <div className="grid items-stretch gap-4 xl:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)_minmax(0,1fr)]">
+        <Panel
+          className="h-full"
+          title="Cơ cấu sản phẩm"
+          code="CH-OV-03"
+          action={
+            <div className="inline-flex gap-1 rounded-full border border-border bg-card p-0.5 text-xs">
+              {([["revenue", "Doanh thu"], ["qty", "Số lượng"]] as const).map(([k, l]) => (
+                <button key={k} type="button" onClick={() => setCatMetric(k)} className={cn("rounded-full px-2.5 py-1 font-medium", catMetric === k ? "bg-primary text-primary-foreground" : "text-muted-foreground")}>{l}</button>
+              ))}
+            </div>
+          }
+          isEmpty={catData.length === 0}
+        >
+          <ResponsiveContainer width="100%" height={300}>
+            <BarChart data={catData} layout="vertical" margin={{ top: 8, right: 56, left: 8, bottom: 0 }}>
+              <CartesianGrid strokeDasharray="3 3" stroke={CHART_COLORS.grid} horizontal={false} />
+              <XAxis type="number" {...axisProps} tickFormatter={catMetric === "qty" ? (v: number) => formatNumber(v) : shortLabel} />
+              <YAxis
+                type="category"
+                dataKey="name"
+                {...axisProps}
+                width={140}
+                tickFormatter={(v: string) => (v.length > 22 ? `${v.slice(0, 22)}…` : v)}
+              />
+              <Tooltip
+                cursor={{ fill: "var(--secondary)" }}
+                content={({ active, payload, label }) => {
+                  if (!active || !payload?.length) return null;
+                  const value = Number(payload[0]?.value ?? 0);
+                  return (
+                    <TooltipBox label={String(label)}>
+                      <TooltipRow
+                        name={catMetric === "qty" ? "Số lượng" : "Doanh thu"}
+                        value={value}
+                        unit={catMetric === "qty" ? "SP" : "đ"}
+                        share={catMetric === "revenue" && data.total ? (value / data.total) * 100 : undefined}
+                      />
+                    </TooltipBox>
+                  );
+                }}
+              />
+              <Bar
+                dataKey="value"
+                radius={[0, 4, 4, 0]}
+                onClick={(d: { name?: string }) => toggle("category", d?.name)}
+                cursor="pointer"
+              >
+                {catData.map((d) => (
+                  <Cell key={d.name} fill={cellFill(d.name, sel["category"], categoryColor(d.name))} />
+                ))}
+
+                <LabelList
+                  dataKey="value"
+                  position="right"
+                  formatter={(v: number) => (catMetric === "qty" ? formatNumber(v) : formatShort(v))}
+                  style={{ fontSize: 10, fill: CHART_COLORS.axis }}
+                />
+              </Bar>
+            </BarChart>
+          </ResponsiveContainer>
+        </Panel>
 
         <Panel
+          className="flex h-full flex-col"
           title="Phân loại doanh thu"
-          subtitle="Tỷ trọng B2B và B2C"
-          code="CH-OV-02"
+          code="CH-OV-04"
           isEmpty={data.split.length === 0}
         >
-          <ResponsiveContainer width="100%" height={320}>
+          <div className="flex flex-1 items-center gap-3">
+          <div className="shrink-0" style={{ width: 160, height: 160 }}>
+          <ResponsiveContainer width="100%" height="100%">
             <PieChart>
               <Pie
                 data={data.split}
                 dataKey="value"
                 nameKey="name"
-                innerRadius="52%"
-                outerRadius="80%"
+                innerRadius="40%"
+                outerRadius="98%"
                 paddingAngle={2}
                 isAnimationActive={false}
                 labelLine={false}
@@ -550,139 +610,27 @@ export function OverviewPage() {
               />
             </PieChart>
           </ResponsiveContainer>
-          <DonutLegend rows={data.split} total={data.total} />
-        </Panel>
-      </div>
-
-      <div className="grid gap-4 xl:grid-cols-2">
-        <Panel
-          title="Doanh thu theo Danh mục sản phẩm"
-          subtitle="Đối với B2B thì tính sản phẩm là Vé Đoàn"
-          code="CH-OV-03"
-          isEmpty={data.byCategory.length === 0}
-        >
-          <ResponsiveContainer width="100%" height={300}>
-            <BarChart data={data.byCategory} layout="vertical" margin={{ top: 8, right: 56, left: 8, bottom: 0 }}>
-              <CartesianGrid strokeDasharray="3 3" stroke={CHART_COLORS.grid} horizontal={false} />
-              <XAxis type="number" {...axisProps} tickFormatter={shortLabel} />
-              <YAxis
-                type="category"
-                dataKey="name"
-                {...axisProps}
-                width={140}
-                tickFormatter={(v: string) => (v.length > 22 ? `${v.slice(0, 22)}…` : v)}
-              />
-              <Tooltip
-                cursor={{ fill: "var(--secondary)" }}
-                content={({ active, payload, label }) => {
-                  if (!active || !payload?.length) return null;
-                  const value = Number(payload[0]?.value ?? 0);
-                  return (
-                    <TooltipBox label={String(label)}>
-                      <TooltipRow
-                        name="Doanh thu"
-                        value={value}
-                        share={data.total ? (value / data.total) * 100 : undefined}
-                      />
-                    </TooltipBox>
-                  );
-                }}
-              />
-              <Bar
-                dataKey="value"
-                radius={[0, 4, 4, 0]}
-                onClick={(d: { name?: string }) => toggle("category", d?.name)}
-                cursor="pointer"
-              >
-                {data.byCategory.map((d) => (
-                  <Cell key={d.name} fill={cellFill(d.name, sel["category"], categoryColor(d.name))} />
-                ))}
-
-                <LabelList
-                  dataKey="value"
-                  position="right"
-                  formatter={(v: number) => formatShort(v)}
-                  style={{ fontSize: 10, fill: CHART_COLORS.axis }}
-                />
-              </Bar>
-            </BarChart>
-          </ResponsiveContainer>
+          </div>
+          <SideLegend rows={data.split} />
+          </div>
         </Panel>
 
         <Panel
-          title="Số lượng sản phẩm theo thời gian"
-          code="CH-OV-04"
-          isEmpty={data.qtyByCategory.length === 0}
-        >
-          <ResponsiveContainer width="100%" height={300}>
-            <BarChart data={data.qtyByCategory} layout="vertical" margin={{ top: 8, right: 48, left: 8, bottom: 0 }}>
-              <CartesianGrid strokeDasharray="3 3" stroke={CHART_COLORS.grid} horizontal={false} />
-              <XAxis type="number" {...axisProps} />
-              <YAxis
-                type="category"
-                dataKey="name"
-                {...axisProps}
-                width={140}
-                tickFormatter={(v: string) => (v.length > 22 ? `${v.slice(0, 22)}…` : v)}
-              />
-              <Tooltip
-                cursor={{ fill: "var(--secondary)" }}
-                content={({ active, payload, label }) => {
-                  if (!active || !payload?.length) return null;
-                  return (
-                    <TooltipBox label={String(label)}>
-                      <TooltipRow name="Số lượng" value={Number(payload[0]?.value ?? 0)} unit="sản phẩm" />
-                    </TooltipBox>
-                  );
-                }}
-              />
-              <Bar
-                dataKey="value"
-                radius={[0, 4, 4, 0]}
-                cursor="pointer"
-                onClick={(d: { name?: string }) => toggle("category", d?.name)}
-              >
-                {data.qtyByCategory.map((d) => (
-                  <Cell key={d.name} fill={cellFill(d.name, sel["category"], categoryColor(d.name))} />
-                ))}
-
-                <LabelList
-                  dataKey="value"
-                  position="right"
-                  formatter={(v: number) => formatNumber(v)}
-                  style={{ fontSize: 10, fill: CHART_COLORS.axis }}
-                />
-              </Bar>
-            </BarChart>
-          </ResponsiveContainer>
-        </Panel>
-      </div>
-
-      <div className="grid gap-4 xl:grid-cols-3">
-        <div className="xl:col-span-2">
-          <FactTable
-            title="Bảng tổng hợp doanh thu theo danh mục"
-            subtitle="Chọn cột hiển thị và xuất dữ liệu"
-            columns={columns}
-            rows={tableRows}
-            fileName="tong-quan-doanh-thu"
-          />
-        </div>
-
-        <Panel
+          className="flex h-full flex-col"
           title="Doanh thu theo khu vực"
-          subtitle={"\n"}
           code="CH-OV-05"
           isEmpty={data.byBranch.length === 0}
         >
-          <ResponsiveContainer width="100%" height={260}>
+          <div className="flex flex-1 items-center gap-3">
+          <div className="shrink-0" style={{ width: 160, height: 160 }}>
+          <ResponsiveContainer width="100%" height="100%">
             <PieChart>
               <Pie
                 data={data.byBranch}
                 dataKey="value"
                 nameKey="name"
-                innerRadius="52%"
-                outerRadius="80%"
+                innerRadius="40%"
+                outerRadius="98%"
                 paddingAngle={2}
                 isAnimationActive={false}
                 labelLine={false}
@@ -715,10 +663,9 @@ export function OverviewPage() {
               />
             </PieChart>
           </ResponsiveContainer>
-          <DonutLegend
-            rows={data.byBranch.map((r) => ({ ...r, name: regionLabel(r.name) }))}
-            total={data.total}
-          />
+          </div>
+          <SideLegend rows={data.byBranch.map((r) => ({ ...r, name: regionLabel(r.name) }))} />
+          </div>
         </Panel>
       </div>
 

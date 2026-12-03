@@ -47,6 +47,9 @@ export function KpiCard({
   icon,
   unavailable,
   valueClassName,
+  subSide,
+  extra,
+  stack,
 }: {
   label: string;
   value?: string;
@@ -60,6 +63,12 @@ export function KpiCard({
   unavailable?: boolean;
   /** Ghi đè màu chữ của số hiển thị (mặc định text-primary) — vd "text-destructive" cho số liệu cảnh báo. */
   valueClassName?: string;
+  /** Đưa các dòng phụ lên cùng hàng với chỉ số chính, căn phải. */
+  subSide?: boolean;
+  /** Nội dung thêm dưới cùng thẻ (vd. gauge). */
+  extra?: ReactNode;
+  /** Với subSide: số lớn ở trên, các chỉ số phụ xếp thành bảng 2 cột bên dưới (đồng đều giữa các card). */
+  stack?: boolean;
 }) {
   const animated = useCountUp(numeric ?? 0, numeric !== undefined);
   const display = unavailable
@@ -67,6 +76,57 @@ export function KpiCard({
     : numeric !== undefined && format
       ? format(animated)
       : (value ?? "—");
+
+  if (subSide && !unavailable) {
+    return (
+      <div className="flex flex-col rounded-xl border border-border bg-card p-4 shadow-xs">
+        <div className="flex items-start justify-between gap-2">
+          <p className="text-sm font-medium text-muted-foreground">{label}</p>
+          {icon && <span className="rounded-md bg-secondary p-1.5 text-secondary-foreground">{icon}</span>}
+        </div>
+        {stack ? (
+          <>
+            <p className={cn("mt-2 flex items-baseline gap-1 text-2xl font-semibold tracking-tight", valueClassName ?? "text-primary")}>
+              {display}
+              {unit && <span className="text-sm font-normal text-muted-foreground">{unit}</span>}
+            </p>
+            <div className="mt-2 grid min-h-[3.6rem] content-start gap-1 text-[11px]">
+              {(subMetrics ?? []).map((m) => (
+                <div key={m.label} className="flex min-w-0 items-baseline justify-between gap-2">
+                  <span className="shrink-0 whitespace-nowrap text-muted-foreground" title={m.hint}>{m.label}</span>
+                  <span className="min-w-0 truncate whitespace-nowrap text-right font-semibold text-primary" style={m.valueStyle} title={m.value}>{m.value}</span>
+                </div>
+              ))}
+            </div>
+          </>
+        ) : (
+        <div className="mt-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+          <p className={cn("flex shrink-0 items-baseline gap-1 text-2xl font-semibold tracking-tight", valueClassName ?? "text-primary")}>
+            {display}
+            {unit && <span className="text-sm font-normal text-muted-foreground">{unit}</span>}
+          </p>
+          <div className="ml-auto grid min-w-0 max-w-full gap-0.5 text-right">
+            {(subMetrics ?? []).map((m) => (
+              <div key={m.label} className="min-w-0">
+              <div className="flex min-w-0 items-baseline justify-end gap-1.5 text-[11px]">
+                <span className="shrink-0 whitespace-nowrap text-muted-foreground" title={m.hint}>
+                  {m.label}
+                </span>
+                <span className={cn("min-w-0 font-semibold text-primary", m.value.length > 24 ? "truncate" : "whitespace-nowrap")} style={m.valueStyle} title={m.value}>
+                  {m.value}
+                </span>
+              </div>
+                {m.belowText && <p className="text-[11px] text-muted-foreground">{m.belowText}</p>}
+              </div>
+            ))}
+          </div>
+        </div>
+        )}
+        {subtitle && <p className="mt-1 text-xs text-muted-foreground">{subtitle}</p>}
+        {extra}
+      </div>
+    );
+  }
 
   return (
     <div className="flex flex-col rounded-xl border border-border bg-card p-4 shadow-xs">

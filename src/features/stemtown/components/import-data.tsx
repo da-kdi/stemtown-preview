@@ -22,6 +22,10 @@ type Props = {
   clearRows?: () => void;
   downloadTemplate?: () => void;
   templateLabel?: string;
+  /** Chỉ hiện các nút (không khung/tiêu đề) để gắn gọn vào hàng tiêu đề trang. */
+  inline?: boolean;
+  /** Các đuôi file cho phép chọn (mặc định CSV/JSON). */
+  accept?: string;
 };
 
 export function ImportDataBar({
@@ -34,6 +38,8 @@ export function ImportDataBar({
   clearRows = clearImportedB2B,
   downloadTemplate = downloadB2BTemplate,
   templateLabel = "Template Data",
+  inline = false,
+  accept = ".csv,.json,text/csv,application/json",
 }: Props) {
   const inputRef = useRef<HTMLInputElement>(null);
   const [status, setStatus] = useState<{ kind: "ok" | "error"; text: string } | null>(null);
@@ -55,16 +61,17 @@ export function ImportDataBar({
   }
 
   return (
-    <div className="flex flex-wrap items-center gap-2 rounded-xl border border-border bg-card px-4 py-3">
-      <div className="mr-auto">
-        <p className="text-sm font-semibold">{title}</p>
-        <p className="text-xs text-muted-foreground">{description}</p>
-      </div>
+    <div className={inline ? "flex flex-wrap items-center gap-2" : "flex flex-wrap items-center gap-2 rounded-xl border border-border bg-card px-3 py-1.5"}>
+      {!inline && (
+        <div className="mr-auto">
+          <p className="text-sm font-semibold">{title}</p>
+        </div>
+      )}
 
       <input
         ref={inputRef}
         type="file"
-        accept=".csv,.json,text/csv,application/json"
+        accept={accept}
         className="hidden"
         onChange={(e) => {
           const file = e.target.files?.[0];
@@ -95,7 +102,8 @@ export function ImportDataBar({
 
       {status && (
         <p
-          className={`w-full text-xs ${status.kind === "error" ? "text-destructive" : "text-muted-foreground"}`}
+          className={`text-xs ${inline ? "max-w-60 truncate" : "w-full"} ${status.kind === "error" ? "text-destructive" : "text-muted-foreground"}`}
+          title={status.text}
         >
           {status.text}
         </p>

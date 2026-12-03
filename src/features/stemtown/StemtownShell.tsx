@@ -1,5 +1,5 @@
-import { useState } from "react";
-import { AlertTriangle, Building2, LayoutGrid, Loader2, RotateCcw, ShoppingBag } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { AlertTriangle, Building2, Check, ChevronDown, FilterX, LayoutGrid, Loader2, RefreshCw, RotateCcw, ShoppingBag, Wallet } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 
 import { Button } from "@/components/ui/button";
@@ -8,13 +8,38 @@ import { cn } from "@/lib/utils";
 import { loadStemtownData } from "@/features/stemtown/lib/data-source";
 import { OverviewPage } from "@/features/stemtown/views/overview";
 import { B2CPage } from "@/features/stemtown/views/b2c";
-import { B2BPage } from "@/features/stemtown/views/b2b";
+import { B2BPage, type B2BSection } from "@/features/stemtown/views/b2b";
+import { CostStructurePage } from "@/features/stemtown/views/cost-structure";
 
-const TABS = [
+type TabDef = {
+  key: string;
+  label: string;
+  icon: typeof LayoutGrid;
+  /** Có `items` → tab sổ xuống để chọn mục con (mỗi mục là 1 nguồn dữ liệu / 1 trang con). */
+  items?: { key: string; label: string; hint: string }[];
+  render: (sub: string) => React.ReactNode;
+};
+
+const TABS: TabDef[] = [
   { key: "overview", label: "Tổng quan", icon: LayoutGrid, render: () => <OverviewPage /> },
   { key: "b2c", label: "B2C - Khách lẻ", icon: ShoppingBag, render: () => <B2CPage /> },
-  { key: "b2b", label: "B2B - Khách đoàn", icon: Building2, render: () => <B2BPage /> },
-] as const;
+  {
+    key: "b2b",
+    label: "B2B - Khách đoàn",
+    icon: Building2,
+    items: [
+      { key: "acceptance", label: "Nghiệm thu", hint: "Doanh thu từ biên bản nghiệm thu" },
+      { key: "tours", label: "Lịch tour", hint: "Lịch tham quan, slot, công suất" },
+    ],
+    render: (sub) => <B2BPage section={sub as B2BSection} />,
+  },
+  {
+    key: "cost",
+    label: "Cấu trúc chi phí",
+    icon: Wallet,
+    render: () => <CostStructurePage />,
+  },
+];
 
 /**
  * Dashboard STEM TOWN — nạp dữ liệu từ Google Sheet rồi render 3 view.
@@ -34,7 +59,26 @@ export function StemtownDashboard() {
     retry: 1,
   });
 
+  const [resetKey, setResetKey] = useState(0);
+  const updatedAt = dataUpdatedAt
+    ? (() => {
+        const d = new Date(dataUpdatedAt);
+        const z = (n: number) => String(n).padStart(2, "0");
+        return `${z(d.getHours())}:${z(d.getMinutes())} ${z(d.getDate())}/${z(d.getMonth() + 1)}`;
+      })()
+    : "—";
   const [active, setActive] = useState<string>("overview");
+  const [sub, setSub] = useState<Record<string, string>>({ b2b: "acceptance" });
+  const [menu, setMenu] = useState<string | null>(null);
+  const barRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!menu) return;
+    const off = (e: MouseEvent) => {
+      if (!barRef.current?.contains(e.target as Node)) setMenu(null);
+    };
+    document.addEventListener("mousedown", off);
+    return () => document.removeEventListener("mousedown", off);
+  }, [menu]);
   const [visited, setVisited] = useState<Record<string, boolean>>({ overview: true });
 
   const show = (k: string) => {
@@ -44,17 +88,83 @@ export function StemtownDashboard() {
 
   return (
     <div className="stemtown-scope space-y-5">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
+      <div className="sticky top-0 z-20 -mx-1 flex flex-wrap items-center justify-between gap-3 bg-background/95 px-1 py-2 backdrop-blur">
+        <div className="flex flex-wrap items-center gap-4">
           <h1 className="text-2xl font-bold">STEM TOWN</h1>
-          <p className="text-sm text-muted-foreground">
-            Báo cáo doanh thu STEM TOWN - B2C (nguồn SAPO) &amp; B2B (nguồn Super App)
-          </p>
+          {isSuccess && <div ref={barRef} className="inline-flex items-center gap-1 rounded-lg bg-muted p-1 text-muted-foreground">
+            {TABS.map((t) => {
+              const isActive = active === t.key;
+              const cls = cn(
+                "inline-flex items-center gap-2 rounded-md px-3 py-1.5 text-sm font-medium transition-colors",
+                isActive ? "bg-background text-foreground shadow-sm" : "hover:text-foreground",
+              );
+              if (!t.items) {
+                return (
+                  <button key={t.key} type="button" onClick={() => (setMenu(null), show(t.key))} className={cls}>
+                    <t.icon className="h-4 w-4" /> {t.label}
+                  </button>
+                );
+              }
+              const cur = t.items.find((i) => i.key === sub[t.key]) ?? t.items[0]!;
+              return (
+                <div key={t.key} className="relative">
+                  <button
+                    type="button"
+                    aria-haspopup="menu"
+                    aria-expanded={menu === t.key}
+                    onClick={() => setMenu((m) => (m === t.key ? null : t.key))}
+                    className={cls}
+                  >
+                    <t.icon className="h-4 w-4" /> {t.label}
+                    {isActive && <span className="font-normal text-muted-foreground">· {cur.label}</span>}
+                    <ChevronDown className={cn("h-3.5 w-3.5 transition-transform", menu === t.key && "rotate-180")} />
+                  </button>
+                  {menu === t.key && (
+                    <div role="menu" className="absolute left-0 top-full z-30 mt-1 min-w-56 rounded-lg border border-border bg-card p-1 text-foreground shadow-lg">
+                      {t.items.map((it) => {
+                        const on = isActive && cur.key === it.key;
+                        return (
+                          <button
+                            key={it.key}
+                            type="button"
+                            role="menuitem"
+                            onClick={() => {
+                              setSub((v) => ({ ...v, [t.key]: it.key }));
+                              setMenu(null);
+                              show(t.key);
+                            }}
+                            className={cn("flex w-full items-start gap-2 rounded-md px-3 py-2 text-left hover:bg-secondary", on && "bg-secondary")}
+                          >
+                            <Check className={cn("mt-0.5 h-4 w-4 shrink-0 text-primary", !on && "invisible")} />
+                            <span>
+                              <span className="block text-sm font-medium">{it.label}</span>
+                              <span className="block text-xs text-muted-foreground">{it.hint}</span>
+                            </span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>}
         </div>
         {isSuccess && (
-          <Button variant="outline" size="sm" onClick={() => void refetch()} disabled={isFetching}>
-            <RotateCcw className={cn("mr-2 h-4 w-4", isFetching && "animate-spin")} /> Làm mới dữ liệu
-          </Button>
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="text-xs text-muted-foreground">
+              Cập nhật lúc {updatedAt}
+            </span>
+            <Button variant="outline" size="sm" onClick={() => void refetch()} disabled={isFetching}>
+              <RotateCcw className={cn("mr-2 h-4 w-4", isFetching && "animate-spin")} /> Làm mới dữ liệu
+            </Button>
+            <Button variant="outline" size="sm" onClick={() => void refetch()} disabled={isFetching}>
+              <RefreshCw className={cn("mr-2 h-4 w-4", isFetching && "animate-spin")} /> Đồng bộ ngay
+            </Button>
+            <Button variant="outline" size="sm" onClick={() => setResetKey((k) => k + 1)}>
+              <FilterX className="mr-2 h-4 w-4" /> Đặt lại tất cả
+            </Button>
+          </div>
         )}
       </div>
 
@@ -81,33 +191,12 @@ export function StemtownDashboard() {
 
       {isSuccess && (
         <>
-          <div className="inline-flex items-center gap-1 rounded-lg bg-muted p-1 text-muted-foreground">
-            {TABS.map((t) => {
-              const isActive = active === t.key;
-              return (
-                <button
-                  key={t.key}
-                  type="button"
-                  onClick={() => show(t.key)}
-                  className={cn(
-                    "inline-flex items-center gap-2 rounded-md px-3 py-1.5 text-sm font-medium transition-colors",
-                    isActive
-                      ? "bg-background text-foreground shadow-sm"
-                      : "hover:text-foreground",
-                  )}
-                >
-                  <t.icon className="h-4 w-4" /> {t.label}
-                </button>
-              );
-            })}
-          </div>
-
           <div className="mt-4">
             {TABS.map((t) =>
               visited[t.key] ? (
                 // key kèm dataUpdatedAt: refetch -> remount -> tính lại số mới ngay trên tab đang xem
-                <div key={`${t.key}-${dataUpdatedAt}`} hidden={active !== t.key}>
-                  {t.render()}
+                <div key={`${t.key}-${dataUpdatedAt}-${resetKey}`} hidden={active !== t.key}>
+                  {t.render(sub[t.key] ?? "")}
                 </div>
               ) : null,
             )}

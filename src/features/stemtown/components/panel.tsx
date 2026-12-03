@@ -15,6 +15,7 @@ export function Panel({
   action,
   isEmpty,
   className,
+  headerClassName,
   children,
 }: {
   title: string;
@@ -23,11 +24,13 @@ export function Panel({
   action?: ReactNode;
   isEmpty?: boolean;
   className?: string;
+  /** Dùng để cố định chiều cao tiêu đề khi nhiều panel nằm cùng hàng. */
+  headerClassName?: string;
   children: ReactNode;
 }) {
   return (
     <section className={cn("rounded-xl border border-border bg-card p-4 shadow-xs", className)}>
-      <div className="mb-3 flex flex-wrap items-start justify-between gap-2">
+      <div className={cn("mb-3 flex flex-wrap items-start justify-between gap-2", headerClassName)}>
         <div className="min-w-0">
           <h2 className="truncate text-sm font-semibold" title={title}>
             {title}
