@@ -220,9 +220,9 @@ function SectionNav({ items }: { items: { id: string; label: string }[] }) {
   /** Chiều cao vùng dính ở đầu trang (header + thanh tiêu đề) khi đã cuộn — để nav và điểm cuộn không bị che. */
   const offset = () => {
     let t = 0;
-    document.querySelectorAll<HTMLElement>("header.sticky, .stemtown-scope > .sticky.top-0").forEach((el) => {
+    document.querySelectorAll<HTMLElement>("header.sticky, .stemtown-scope > .sticky.top-14").forEach((el) => {
       if (el === ref.current || el.tagName === "ASIDE") return;
-      t = Math.max(t, el.offsetHeight);
+      t += el.offsetHeight;
     });
     return t;
   };

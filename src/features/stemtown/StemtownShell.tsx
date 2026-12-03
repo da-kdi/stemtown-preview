@@ -88,7 +88,7 @@ export function StemtownDashboard() {
 
   return (
     <div className="stemtown-scope space-y-5">
-      <div className="sticky top-0 z-20 -mx-1 flex flex-wrap items-center justify-between gap-3 bg-background/95 px-1 py-2 backdrop-blur">
+      <div className="sticky top-14 z-20 -mx-1 flex flex-wrap items-center gap-3 bg-background/95 px-1 py-2 backdrop-blur">
         <div className="flex flex-wrap items-center gap-4">
           <h1 className="text-2xl font-bold">STEM TOWN</h1>
           {isSuccess && <div ref={barRef} className="inline-flex items-center gap-1 rounded-lg bg-muted p-1 text-muted-foreground">
@@ -150,23 +150,23 @@ export function StemtownDashboard() {
             })}
           </div>}
         </div>
-        {isSuccess && (
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="text-xs text-muted-foreground">
-              Cập nhật lúc {updatedAt}
-            </span>
-            <Button variant="outline" size="sm" onClick={() => void refetch()} disabled={isFetching}>
-              <RotateCcw className={cn("mr-2 h-4 w-4", isFetching && "animate-spin")} /> Làm mới dữ liệu
-            </Button>
-            <Button variant="outline" size="sm" onClick={() => void refetch()} disabled={isFetching}>
-              <RefreshCw className={cn("mr-2 h-4 w-4", isFetching && "animate-spin")} /> Đồng bộ ngay
-            </Button>
-            <Button variant="outline" size="sm" onClick={() => setResetKey((k) => k + 1)}>
-              <FilterX className="mr-2 h-4 w-4" /> Đặt lại tất cả
-            </Button>
-          </div>
-        )}
       </div>
+      {isSuccess && (
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="text-xs text-muted-foreground">
+            Cập nhật lúc {updatedAt}
+          </span>
+          <Button variant="outline" size="sm" onClick={() => void refetch()} disabled={isFetching}>
+            <RotateCcw className={cn("mr-2 h-4 w-4", isFetching && "animate-spin")} /> Làm mới dữ liệu
+          </Button>
+          <Button variant="outline" size="sm" onClick={() => void refetch()} disabled={isFetching}>
+            <RefreshCw className={cn("mr-2 h-4 w-4", isFetching && "animate-spin")} /> Đồng bộ ngay
+          </Button>
+          <Button variant="outline" size="sm" onClick={() => setResetKey((k) => k + 1)}>
+            <FilterX className="mr-2 h-4 w-4" /> Đặt lại tất cả
+          </Button>
+        </div>
+      )}
 
       {isLoading && (
         <div className="flex items-center gap-3 rounded-xl border border-border bg-card p-6 text-sm text-muted-foreground">
