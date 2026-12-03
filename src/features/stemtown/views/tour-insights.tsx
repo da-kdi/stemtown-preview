@@ -319,7 +319,7 @@ export function TourInsights({ model, onGoCalendar, onPickDay, listHost, dayFocu
           </select>
         </Field>
         <Field label="Tìm trường, đơn vị, ghi chú" className="min-w-48 flex-1">
-          <input type="search" className={sel} placeholder="Nhập tên trường" value={f.q} onChange={(e) => { setF((s) => ({ ...s, q: e.target.value.trim() })); setPage(0); }} />
+          <input type="text" autoComplete="off" className={sel} placeholder="Nhập tên trường" value={f.q} onChange={(e) => { setF((s) => ({ ...s, q: e.target.value })); setPage(0); }} onKeyDown={(e) => e.stopPropagation()} />
         </Field>
         {xfList.length > 0 && (
           <div className="flex basis-full flex-wrap items-center gap-1.5 text-xs text-muted-foreground">

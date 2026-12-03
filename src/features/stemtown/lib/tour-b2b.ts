@@ -449,7 +449,12 @@ export const inP = (t: B2BTour, P: [string, string]) => !!t.date && t.date >= P[
 export type Filters = { sale: string; level: string; school: string; seg: string; q: string };
 export const EMPTY_FILTERS: Filters = { sale: "", level: "", school: "", seg: "", q: "" };
 export const dimOk = (t: B2BTour, f: Filters) => (!f.sale || t.sale === f.sale) && (!f.level || t.lv === f.level) && (!f.school || t.sk === f.school) && (!f.seg || t.seg === f.seg);
-export const qOk = (t: B2BTour, q: string) => !q || `${t.ten} ${t.sale} ${t.ac} ${t.notes.join(" ")} ${t.khoi}`.toLowerCase().includes(q.toLowerCase());
+/** Chuẩn hoá để tìm kiếm: không phân biệt hoa/thường, dấu tiếng Việt, khoảng trắng thừa. */
+const fold = (x: string) => x.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/đ/g, "d").replace(/Đ/g, "D").toLowerCase().replace(/\s+/g, " ").trim();
+export const qOk = (t: B2BTour, q: string) => {
+  const k = fold(q);
+  return !k || fold(`${t.ten} ${t.sale} ${t.ac} ${t.notes.join(" ")} ${t.khoi}`).includes(k);
+};
 export const onlyTours = (tours: B2BTour[]) => tours.filter((t) => t.kind === "tour");
 
 /* ---------- việc cần xử lý ---------- */
