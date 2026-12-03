@@ -3,6 +3,7 @@ import { AlertTriangle, Building2, Check, ChevronDown, FilterX, LayoutGrid, Load
 import { useQuery } from "@tanstack/react-query";
 
 import { Button } from "@/components/ui/button";
+import { IconButton } from "@/features/stemtown/components/icon-button";
 import { cn } from "@/lib/utils";
 
 import { loadStemtownData } from "@/features/stemtown/lib/data-source";
@@ -189,27 +190,15 @@ export function StemtownDashboard() {
             })}
           </div>}
         </div>
+        {isSuccess && (
+          <div className="ml-auto flex items-center gap-1.5">
+            <IconButton label="Làm mới dữ liệu" tip={`Làm mới dữ liệu · cập nhật lúc ${updatedAt}`} icon={RotateCcw} onClick={() => void refetch()} disabled={isFetching} spin={isFetching} />
+            <IconButton label="Đồng bộ ngay" icon={RefreshCw} onClick={() => void refetch()} disabled={isFetching} spin={isFetching} />
+            <IconButton label="Đặt lại tất cả" icon={FilterX} onClick={() => setResetKey((k) => k + 1)} />
+            <IconButton label={present ? "Thoát trình chiếu" : "Trình chiếu (toàn màn hình)"} icon={present ? Minimize : Maximize} onClick={togglePresent} active={present} />
+          </div>
+        )}
       </div>
-      {isSuccess && (
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="text-xs text-muted-foreground">
-            Cập nhật lúc {updatedAt}
-          </span>
-          <Button variant="outline" size="sm" onClick={() => void refetch()} disabled={isFetching}>
-            <RotateCcw className={cn("mr-2 h-4 w-4", isFetching && "animate-spin")} /> Làm mới dữ liệu
-          </Button>
-          <Button variant="outline" size="sm" onClick={() => void refetch()} disabled={isFetching}>
-            <RefreshCw className={cn("mr-2 h-4 w-4", isFetching && "animate-spin")} /> Đồng bộ ngay
-          </Button>
-          <Button variant="outline" size="sm" onClick={() => setResetKey((k) => k + 1)}>
-            <FilterX className="mr-2 h-4 w-4" /> Đặt lại tất cả
-          </Button>
-          <Button variant={present ? "default" : "outline"} size="sm" onClick={togglePresent}>
-            {present ? <Minimize className="mr-2 h-4 w-4" /> : <Maximize className="mr-2 h-4 w-4" />}
-            {present ? "Thoát trình chiếu" : "Trình chiếu"}
-          </Button>
-        </div>
-      )}
 
       {isLoading && (
         <div className="flex items-center gap-3 rounded-xl border border-border bg-card p-6 text-sm text-muted-foreground">

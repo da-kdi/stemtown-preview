@@ -2,6 +2,7 @@ import { Download, RotateCcw, Upload } from "lucide-react";
 import { useRef, useState } from "react";
 
 import { Button } from "@/components/ui/button";
+import { IconButton } from "@/features/stemtown/components/icon-button";
 import {
   clearImportedB2B,
   downloadB2BTemplate,
@@ -80,6 +81,24 @@ export function ImportDataBar({
         }}
       />
 
+      {inline ? (
+        <>
+          <IconButton label={templateLabel} icon={Download} onClick={() => downloadTemplate()} />
+          <IconButton label="Import Data" icon={Upload} onClick={() => inputRef.current?.click()} primary />
+          {imported && (
+            <IconButton
+              label="Dùng lại dữ liệu mẫu"
+              icon={RotateCcw}
+              onClick={() => {
+                clearRows();
+                onImported(null);
+                setStatus({ kind: "ok", text: "Đã khôi phục dữ liệu mẫu ban đầu." });
+              }}
+            />
+          )}
+        </>
+      ) : (
+        <>
       <Button variant="outline" size="sm" onClick={() => downloadTemplate()}>
         <Download className="size-4" /> {templateLabel}
       </Button>
@@ -98,6 +117,8 @@ export function ImportDataBar({
         >
           <RotateCcw className="size-4" /> Dùng lại dữ liệu mẫu
         </Button>
+      )}
+        </>
       )}
 
       {status && (

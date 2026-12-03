@@ -45,10 +45,11 @@ export function DashboardShell({
                   { id: "table", label: "Dạng bảng", icon: Table2 },
                 ] as const
               ).map((t) => (
+                <span key={t.id} className="group relative inline-flex">
                 <button
-                  key={t.id}
                   type="button"
                   onClick={() => setView(t.id)}
+                  aria-label={t.label}
                   className={cn(
                     "inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-sm font-medium transition-colors",
                     view === t.id
@@ -56,8 +57,10 @@ export function DashboardShell({
                       : "text-muted-foreground hover:bg-secondary/60",
                   )}
                 >
-                  <t.icon className="size-4" /> {t.label}
+                  <t.icon className="size-4" />
                 </button>
+                <span role="tooltip" className="pointer-events-none absolute right-0 top-full z-50 mt-1.5 hidden whitespace-nowrap rounded-md bg-foreground px-2 py-1 text-xs font-medium text-background shadow-md group-hover:block">{t.label}</span>
+                </span>
               ))}
             </div>
           )}
