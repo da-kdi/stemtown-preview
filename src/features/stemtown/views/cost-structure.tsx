@@ -1011,34 +1011,26 @@ export function CostStructurePage() {
         code="CP-03"
         isEmpty={d.itemsList.length === 0}
       >
-        <div className="mb-1 flex flex-wrap gap-x-4 text-xs">
-          <span className="inline-flex items-center gap-1.5"><i className="inline-block h-2.5 w-3 rounded-sm bg-[#1C4C97]" />Chi phí kỳ này</span>
-          {d.prevLabel ? (
-            <span className="inline-flex items-center gap-1.5"><i className="inline-block h-2.5 w-3 rounded-sm" style={{ background: "#BFD9F2" }} />{d.prevLabel}</span>
-          ) : (
-            <span className="text-muted-foreground">Chưa có kỳ trước. Bấm một cột tháng ở chart bên trái để so với tháng trước.</span>
-          )}
-        </div>
-        <ResponsiveContainer width="100%" height={270}>
-          <BarChart data={d.itemsList.slice(0, 8)} barGap={2} margin={{ top: 18, right: 4, left: 0, bottom: 0 }}>
+        <ResponsiveContainer width="100%" height={320}>
+          <BarChart data={d.itemsList.slice(0, 6)} barGap={3} barCategoryGap="14%" margin={{ top: 20, right: 8, left: 0, bottom: 0 }}>
             <CartesianGrid strokeDasharray="3 3" stroke={CHART_COLORS.grid} vertical={false} />
             <XAxis
               dataKey="ten"
               interval={0}
               height={64}
-              tickLine={false}
+              {...axisProps}
               tick={(tp: { x?: number; y?: number; payload?: { value?: string } }) => {
                 const words = String(tp.payload?.value ?? "").split(" ");
                 const lines: string[] = [];
                 for (const w of words) {
                   const last = lines[lines.length - 1];
-                  if (last !== undefined && (last + " " + w).length <= 9) lines[lines.length - 1] = last + " " + w;
+                  if (last !== undefined && (last + " " + w).length <= 10) lines[lines.length - 1] = last + " " + w;
                   else lines.push(w);
                 }
                 const shown = lines.slice(0, 4);
                 if (lines.length > 4) shown[3] = shown[3] + "…";
                 return (
-                  <text x={tp.x} y={Number(tp.y) + 10} textAnchor="middle" fontSize={9} fill="var(--muted-foreground)">
+                  <text x={tp.x} y={Number(tp.y) + 10} textAnchor="middle" fontSize={10} fill="var(--muted-foreground)">
                     {shown.map((l, i) => (
                       <tspan key={i} x={tp.x} dy={i === 0 ? 0 : 11}>{l}</tspan>
                     ))}
@@ -1046,7 +1038,7 @@ export function CostStructurePage() {
                 );
               }}
             />
-            <YAxis {...axisProps} width={46} tickFormatter={shortLabel} />
+            <YAxis {...axisProps} width={64} tickFormatter={chartA.axis} />
             <Tooltip
               cursor={{ fill: "var(--secondary)" }}
               content={({ active, payload }) => {
@@ -1061,11 +1053,12 @@ export function CostStructurePage() {
                 ) : null;
               }}
             />
-            <Bar dataKey="tt" name="Chi phí kỳ này" fill="#1C4C97" cursor="pointer" radius={[3, 3, 0, 0]} maxBarSize={22} onClick={(e: BridgeDatum) => drill(e)}>
+            <Bar dataKey="tt" name="Chi phí kỳ này" fill="#1C4C97" cursor="pointer" radius={0} maxBarSize={44} onClick={(e: BridgeDatum) => drill(e)}>
               <LabelList dataKey="tt" position="top" fontSize={10} fill="var(--foreground)" formatter={(v: unknown) => (typeof v === "number" ? (v >= 1e9 ? nf(1).format(v / 1e9) + "tỷ" : String(Math.round(v / 1e6))) : "")} />
             </Bar>
-            <Bar dataKey="tt_truoc" name={d.prevLabel || "Kỳ trước"} hide={!d.prevLabel} fill="#BFD9F2" cursor="pointer" radius={[3, 3, 0, 0]} maxBarSize={22} onClick={(e: BridgeDatum) => drill(e)}>
+            <Bar dataKey="tt_truoc" name={d.prevLabel || "Kỳ trước"} hide={!d.prevLabel} legendType={d.prevLabel ? "square" : "none"} fill="#BFD9F2" cursor="pointer" radius={0} maxBarSize={44} onClick={(e: BridgeDatum) => drill(e)}>
             </Bar>
+            <Legend wrapperStyle={{ fontSize: 12 }} />
           </BarChart>
         </ResponsiveContainer>
       </Panel>
