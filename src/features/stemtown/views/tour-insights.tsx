@@ -205,7 +205,9 @@ export function TourInsights({ model, onGoCalendar, onPickDay, listHost, dayFocu
   /** Lọc chéo theo khoảng ngày: bấm tháng trên chart, hoặc bấm ngày trên lịch. Ngày trên lịch ưu tiên hơn. */
   const [chartFocus, setChartFocus] = useState<{ a: string; b: string; l: string } | null>(null);
   const pickBucket = (b: { a: string; b: string; l: string }) => setChartFocus((c) => (c && c.a === b.a && c.b === b.b ? null : b));
-  const P0 = useMemo(() => periodOf(per, today, all, custom), [per, today, all, custom]);
+  const searching = f.q.trim() !== "";
+  // Đang tìm kiếm: quét toàn bộ dữ liệu, không giới hạn trong khoảng ngày đang chọn.
+  const P0 = useMemo(() => periodOf(searching ? "all" : per, today, all, custom), [searching, per, today, all, custom]);
   const P: [string, string] = dayFocus ? [dayFocus, dayFocus] : chartFocus ? [chartFocus.a, chartFocus.b] : P0;
   const PP = prevPeriod(P);
   const rows = useMemo(() => T.filter((t) => inP(t, P) && dimOk(t, f)), [T, P, f]);
@@ -229,6 +231,7 @@ export function TourInsights({ model, onGoCalendar, onPickDay, listHost, dayFocu
     f.school && ["school", `Trường: ${T.find((t) => t.sk === f.school)?.ten ?? f.school}`],
     f.seg && ["seg", `Giá vé: ${f.seg}`],
     f.sale && ["sale", `Sale: ${f.sale}`],
+    f.q.trim() && ["q", `Tìm: ${f.q.trim()} (toàn bộ thời gian)`],
   ].filter(Boolean) as [string, string][];
 
   const goTab = (t: ListTab) => {
@@ -329,7 +332,7 @@ export function TourInsights({ model, onGoCalendar, onPickDay, listHost, dayFocu
                 {label} ✕
               </button>
             ))}
-            <button type="button" className="rounded-full border border-primary bg-primary/10 px-2.5 py-0.5 font-semibold text-[var(--brand-dark)]" onClick={() => (setF((s) => ({ ...EMPTY_FILTERS, q: s.q })), setChartFocus(null), onClearDay?.())}>
+            <button type="button" className="rounded-full border border-primary bg-primary/10 px-2.5 py-0.5 font-semibold text-[var(--brand-dark)]" onClick={() => (setF(() => ({ ...EMPTY_FILTERS })), setChartFocus(null), onClearDay?.())}>
               Bỏ tất cả
             </button>
           </div>
