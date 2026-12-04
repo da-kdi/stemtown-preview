@@ -26,15 +26,16 @@ export function SesBars({ model, date, size, light }: { model: B2BModel; date: s
         const w = x.excl ? 100 : Math.min(100, (x.hs / cfg.cap) * 100);
         const label = x.conf ? "Trùng!" : x.excl ? "Block" : x.hs ? `${x.lvl === "over" ? "! " : ""}${formatNumber(x.hs)}` : x.open ? "–" : "";
         return (
-          <span
-            key={s}
-            title={`${s === "S" ? "Sáng" : "Chiều"}: ${label}`}
-            className={cn("relative h-[6px] overflow-hidden rounded-[3px] bg-black/10", x.conf && "outline outline-1 outline-[#E36511]", fit && "rounded-[3px] outline-dashed outline-2 outline-offset-1 outline-[#1E8E5A]")}
-          >
-            <i
-              className="absolute inset-y-0 left-0 rounded-r-[3px]"
-              style={{ width: `${w}%`, background: x.excl ? "repeating-linear-gradient(135deg,#9AA5B1 0 3px,transparent 3px 6px)" : LVL_COLOR[x.lvl] }}
-            />
+          <span key={s} title={`${s === "S" ? "Sáng" : "Chiều"}: ${label}`} className="grid grid-cols-[8px_1fr] items-center gap-[3px]">
+            <b className={cn("text-[9px] leading-none", light ? "text-white/80" : "text-muted-foreground")}>{s}</b>
+            <span
+              className={cn("relative h-[6px] overflow-hidden rounded-[3px] bg-black/10", x.conf && "outline outline-1 outline-[#E36511]", fit && "rounded-[3px] outline-dashed outline-2 outline-offset-1 outline-[#1E8E5A]")}
+            >
+              <i
+                className="absolute inset-y-0 left-0 rounded-r-[3px]"
+                style={{ width: `${w}%`, background: x.excl ? "repeating-linear-gradient(135deg,#9AA5B1 0 3px,transparent 3px 6px)" : LVL_COLOR[x.lvl] }}
+              />
+            </span>
           </span>
         );
       })}
