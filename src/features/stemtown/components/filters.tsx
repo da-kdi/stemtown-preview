@@ -207,7 +207,11 @@ export function FilterBar({
                 <button
                   key={p.label}
                   type="button"
-                  onClick={() => set({ from: r.from, to: r.to })}
+                  onClick={() => {
+                    // Bấm lần 2 vào nút đang chọn: nhả về toàn bộ dữ liệu
+                    const t = active ? allTimeRange() : r;
+                    set({ from: t.from, to: t.to });
+                  }}
                   className={cn(
                     "rounded-full border px-2.5 py-1 text-xs font-semibold transition-colors",
                     active
