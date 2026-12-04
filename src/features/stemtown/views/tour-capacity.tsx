@@ -14,28 +14,28 @@ export const CAP_LEGEND: { label: string; style: React.CSSProperties }[] = [
   { label: "Block", style: { background: "repeating-linear-gradient(135deg,#9AA5B1 0 3px,transparent 3px 6px)", outline: "1px solid #C5CBD3" } },
 ];
 
-/** Hai thanh Sáng / Chiều trong một ô ngày của lịch tháng. Không ghi tên trường. */
+/** Hai thanh Sáng / Chiều (trên, dưới) trong một ô ngày của lịch tháng. Không ghi chữ trong ô; chi tiết ở tooltip. */
 export function SesBars({ model, date, size, light }: { model: B2BModel; date: string; size: number | null; light?: boolean }) {
   const { cap, cfg, today } = model;
   const rows = (["S", "C"] as const).map((s) => ({ s, x: sesInfo(cap, cfg, date, s) }));
   if (rows.every((r) => !r.x.open)) return null;
   return (
-    <div className="mt-0.5 grid w-full gap-[2px] px-1">
+    <div className="mt-1 grid w-full gap-[3px] px-1.5">
       {rows.map(({ s, x }) => {
         const fit = !!size && date >= today && x.open && !x.excl && x.left >= size;
         const w = x.excl ? 100 : Math.min(100, (x.hs / cfg.cap) * 100);
         const label = x.conf ? "Trùng!" : x.excl ? "Block" : x.hs ? `${x.lvl === "over" ? "! " : ""}${formatNumber(x.hs)}` : x.open ? "–" : "";
         return (
-          <div key={s} className={cn("grid grid-cols-[8px_1fr_auto] items-center gap-[3px] text-[9px] leading-none", fit && "rounded-[3px] outline-dashed outline-2 outline-offset-1 outline-[#1E8E5A]")}>
-            <span className={cn("font-bold", light ? "text-white/80" : "text-muted-foreground")}>{s === "S" ? "S" : "C"}</span>
-            <span className="relative h-[7px] overflow-hidden rounded-[3px] bg-black/10">
-              <i
-                className="absolute inset-y-0 left-0 rounded-r-[3px]"
-                style={{ width: `${w}%`, background: x.excl ? "repeating-linear-gradient(135deg,#9AA5B1 0 3px,transparent 3px 6px)" : LVL_COLOR[x.lvl] }}
-              />
-            </span>
-            <span className={cn("whitespace-nowrap tabular-nums", x.conf || x.lvl === "over" ? "font-bold text-[#E36511]" : light ? "text-white" : "text-foreground/80")}>{label}</span>
-          </div>
+          <span
+            key={s}
+            title={`${s === "S" ? "Sáng" : "Chiều"}: ${label}`}
+            className={cn("relative h-[6px] overflow-hidden rounded-[3px] bg-black/10", x.conf && "outline outline-1 outline-[#E36511]", fit && "rounded-[3px] outline-dashed outline-2 outline-offset-1 outline-[#1E8E5A]")}
+          >
+            <i
+              className="absolute inset-y-0 left-0 rounded-r-[3px]"
+              style={{ width: `${w}%`, background: x.excl ? "repeating-linear-gradient(135deg,#9AA5B1 0 3px,transparent 3px 6px)" : LVL_COLOR[x.lvl] }}
+            />
+          </span>
         );
       })}
     </div>

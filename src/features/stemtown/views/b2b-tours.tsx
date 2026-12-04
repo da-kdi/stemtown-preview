@@ -1384,19 +1384,18 @@ function TourSchedule({
                             onFocusDay?.(d);
                           }}
                           title={`${WEEKDAYS[i]} ${dm(d)}${holiday ? ` · ${holiday}` : ""} — ${slotLabel}${hasTour ? `. Sáng ${formatNumber(sang)}/${cap}, chiều ${formatNumber(chieu)}/${cap} HS` : " (chưa có tour)"}`}
-                          className={cn("relative flex h-[98px] flex-col items-center justify-center rounded-md border text-center transition-colors hover:border-primary", d === focusDay ? "border-2 border-primary shadow-[0_0_0_3px_var(--brand-support)]" : "border-border", d === today && d !== focusDay && "border-primary/60", out && "opacity-35")}
+                          className={cn("relative flex h-[62px] flex-col items-center justify-center rounded-md border text-center transition-colors hover:border-primary", d === focusDay ? "border-2 border-primary shadow-[0_0_0_3px_var(--brand-support)]" : "border-border", d === today && d !== focusDay && "border-primary/60", out && "opacity-35")}
                           style={{
                                                         boxShadow: schoolDays.has(d) ? "inset 0 0 0 2px #E36511" : undefined,
                           }}
                         >
                           {!out && <span className="absolute right-1.5 top-1.5 size-1.5 rounded-full" style={{ background: dotColor }} />}
                           <span
-                            className={cn("flex size-7 items-center justify-center rounded-full text-[15px] font-semibold leading-none", d === today && "text-white")}
+                            className={cn("flex size-6 items-center justify-center rounded-full text-[14px] font-semibold leading-none", d === today && "text-white")}
                             style={d === today ? { background: "var(--brand-accent)" } : red ? { color: "var(--destructive)" } : undefined}
                           >
                             {Number(d.slice(8))}
                           </span>
-                          <span className="mt-0.5 h-3.5 text-[11px] leading-none tabular-nums opacity-80">{fmtMetric(v, hmMetric)}</span>
                           {!out && <SesBars model={model} date={d} size={groupSize} light={false} />}
                         </button>
                       );
@@ -1404,7 +1403,7 @@ function TourSchedule({
                   )}
                 </div>
                 <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-muted-foreground">
-                  <span>S = buổi sáng, C = buổi chiều; thanh là số HS đã xếp trên sức chứa {model.cfg.cap} HS.</span>
+                  <span>Thanh trên = sáng, thanh dưới = chiều; độ dài là HS đã xếp trên sức chứa {model.cfg.cap}.</span>
                   {CAP_LEGEND.map((l) => (
                     <span key={l.label} className="inline-flex items-center gap-1.5">
                       <i className="inline-block h-2.5 w-3.5 rounded-[3px]" style={l.style} />
