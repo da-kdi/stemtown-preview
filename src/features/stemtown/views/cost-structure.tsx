@@ -604,7 +604,9 @@ export function CostStructurePage() {
     });
     const axis = unitMode === "value" ? shortLabel : dtMode ? (v: number) => `${Math.round(v * 100)}%` : (v: number) => (v >= 1e6 ? `${nf(1).format(v / 1e6)} tr` : `${Math.round(v / 1e3)}k`);
     const fmt = unitMode === "value" ? ty : dtMode ? pct : vnd;
-    return { rows, keys, axis, fmt };
+    const lab = unitMode === "value" ? lblV : dtMode ? (v: number) => pct(v) : axis;
+    const maxStack = Math.max(0, ...rows.map((r) => keys.reduce((a, k) => a + (typeof r[k.k] === "number" ? (r[k.k] as number) : 0), 0)));
+    return { rows, keys, axis, fmt, lab, maxStack };
   })();
   /** Chart riêng cho 1 loại chi phí. Định phí: so TT với KH gốc (không theo doanh thu). Biến phí: so TT với KH linh hoạt (KH × DT thực tế / DT KH). */
   const clsChart = (c: "Biến phí" | "Định phí") => {
@@ -997,11 +999,37 @@ export function CostStructurePage() {
               }}
             />
             {chartA.keys.map((k) => (
-              <Bar key={k.k} dataKey={k.k} name={k.name} stackId="s" fill={k.color} fillOpacity={splitBy === "group" && nhom && k.name !== nhom ? 0.3 : splitBy === "class" && k.name !== clsPick ? 0.55 : 1} />
+              <Bar key={k.k} dataKey={k.k} name={k.name} stackId="s" fill={k.color} fillOpacity={splitBy === "group" && nhom && k.name !== nhom ? 0.3 : splitBy === "class" && k.name !== clsPick ? 0.55 : 1}>
+                <LabelList
+                  dataKey={k.k}
+                  position="center"
+                  fontSize={10}
+                  fontWeight={600}
+                  fill={k.name === "Bán biến đổi" ? "#1C4C97" : "#fff"}
+                  formatter={(v: unknown) => (typeof v === "number" && v >= chartA.maxStack * 0.07 ? chartA.lab(v) : "")}
+                />
+              </Bar>
             ))}
             <Line dataKey="kh" name="KH tháng" stroke="#8C9199" strokeDasharray="5 4" strokeWidth={2} dot={false} connectNulls />
             <Line yAxisId="r" dataKey="cumKh" name="Lũy kế KH" stroke="#E36511" strokeDasharray="5 4" strokeWidth={2} dot={false} connectNulls />
-            <Line yAxisId="r" dataKey="cumTt" name="Lũy kế thực tế" stroke="#1C4C97" strokeWidth={2.5} dot={{ r: 3 }} connectNulls={false} />
+            <Line
+              yAxisId="r"
+              dataKey="cumTt"
+              name="Lũy kế thực tế"
+              stroke="#1C4C97"
+              strokeWidth={2.5}
+              dot={{ r: 3 }}
+              connectNulls={false}
+              label={(q: { x?: number; y?: number; value?: unknown; index?: number }) =>
+                typeof q.value === "number" && q.x != null && q.y != null ? (
+                  <text key={q.index} x={q.x} y={q.y - 9} textAnchor="middle" fontSize={10} fontWeight={700} fill="#1C4C97" stroke="var(--card)" strokeWidth={3} paintOrder="stroke">
+                    {chartA.lab(q.value)}
+                  </text>
+                ) : (
+                  <g key={q.index} />
+                )
+              }
+            />
           </ComposedChart>
         </ResponsiveContainer>
       </Panel>
