@@ -238,7 +238,7 @@ export function CostStructurePage() {
   const [unitMode, setUnitMode] = useState<"value" | "dt" | "vol">("value");
   const [bridgeMode, setBridgeMode] = useState<"struct" | "behav">("struct");
   const [clsUnit, setClsUnit] = useState<"value" | "pct">("value");
-  const [clsPick, setClsPick] = useState<"Biến phí" | "Định phí" | "Bán biến đổi">("Biến phí");
+  const [clsPick, setClsPick] = useState<"Biến phí" | "Định phí" | "Bán biến đổi" | null>(null);
   const [tableA, setTableA] = useState<"proj" | "month">("proj");
   const [topPick, setTopPick] = useState<"vuot" | "duoi">("vuot");
   const [open, setOpen] = useState<Set<string>>(new Set());
@@ -995,11 +995,11 @@ export function CostStructurePage() {
               onClick={(e: { value?: string }) => {
                 const v = String(e?.value ?? "");
                 if (splitBy === "group" && d.nhomList.includes(v)) toggleNhom(v);
-                else if (splitBy === "class" && (v === "Biến phí" || v === "Định phí" || v === "Bán biến đổi")) setClsPick(v);
+                else if (splitBy === "class" && (v === "Biến phí" || v === "Định phí" || v === "Bán biến đổi")) setClsPick((c) => (c === v ? null : v));
               }}
             />
             {chartA.keys.map((k) => (
-              <Bar key={k.k} dataKey={k.k} name={k.name} stackId="s" fill={k.color} fillOpacity={splitBy === "group" && nhom && k.name !== nhom ? 0.3 : splitBy === "class" && k.name !== clsPick ? 0.55 : 1}>
+              <Bar key={k.k} dataKey={k.k} name={k.name} stackId="s" fill={k.color} fillOpacity={splitBy === "group" && nhom && k.name !== nhom ? 0.3 : splitBy === "class" && clsPick && k.name !== clsPick ? 0.55 : 1}>
                 <LabelList
                   dataKey={k.k}
                   position="center"
@@ -1208,7 +1208,7 @@ export function CostStructurePage() {
                 {d.cls.map((r) => (
                   <tr
                     key={r.c}
-                    onClick={() => r.c !== "Chưa phân loại" && setClsPick(r.c as "Biến phí" | "Định phí" | "Bán biến đổi")}
+                    onClick={() => r.c !== "Chưa phân loại" && setClsPick((c) => (c === r.c ? null : (r.c as "Biến phí" | "Định phí" | "Bán biến đổi")))}
                     className={cn("cursor-pointer border-b border-border hover:bg-secondary/60", clsPick === r.c && "bg-secondary")}
                   >
                     <td className="whitespace-nowrap px-2.5 py-1.5 text-left font-semibold">
