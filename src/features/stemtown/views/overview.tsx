@@ -86,7 +86,7 @@ const regionLabel = (name: string) => (name === "STEMTOWN HCM" ? "B2C STEM TOWN 
 
 function SideLegend({ rows }: { rows: { name: string; value: number }[] }) {
   return (
-    <ul className="grid min-w-0 flex-1 gap-2.5">
+    <ul className="grid w-full min-w-0 grid-cols-2 gap-x-3 gap-y-1.5">
       {rows.map((r, i) => (
         <li key={r.name} className="min-w-0 text-xs" title={r.name}>
           <div className="flex items-center gap-1.5">
@@ -392,8 +392,9 @@ export function OverviewPage() {
         </Panel>
       </div>
 
-      <div className="grid gap-4">
+      <div className="grid items-stretch gap-4 xl:grid-cols-[minmax(0,1.6fr)_minmax(0,1.15fr)_minmax(0,0.8fr)] [&>*]:min-w-0">
         <Panel
+          className="h-full"
           title="Doanh thu theo thời gian"
           subtitle={"\n"}
           code="CH-OV-02"
@@ -402,7 +403,7 @@ export function OverviewPage() {
             <CompareToggle unit={filters.timeUnit} mode={compare} onChange={setCompareMode} />
           }
         >
-          <ResponsiveContainer width="100%" height={320}>
+          <ResponsiveContainer width="100%" height={430}>
             <ComposedChart
               data={data.timeline}
               margin={{ top: 16, right: 8, left: 0, bottom: 0 }}
@@ -496,9 +497,7 @@ export function OverviewPage() {
             </ComposedChart>
           </ResponsiveContainer>
         </Panel>
-      </div>
 
-      <div className="grid items-stretch gap-4 xl:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)_minmax(0,1fr)]">
         <Panel
           className="h-full"
           title="Cơ cấu sản phẩm"
@@ -512,7 +511,7 @@ export function OverviewPage() {
           }
           isEmpty={catData.length === 0}
         >
-          <ResponsiveContainer width="100%" height={300}>
+          <ResponsiveContainer width="100%" height={430}>
             <BarChart data={catData} layout="vertical" margin={{ top: 8, right: 56, left: 8, bottom: 0 }}>
               <CartesianGrid strokeDasharray="3 3" stroke={CHART_COLORS.grid} horizontal={false} />
               <XAxis type="number" {...axisProps} tickFormatter={catMetric === "qty" ? (v: number) => formatNumber(v) : shortLabel} />
@@ -561,14 +560,15 @@ export function OverviewPage() {
           </ResponsiveContainer>
         </Panel>
 
+        <div className="flex min-w-0 flex-col gap-4">
         <Panel
-          className="flex h-full flex-col"
+          className="flex flex-1 flex-col"
           title="Phân loại doanh thu"
           code="CH-OV-04"
           isEmpty={data.split.length === 0}
         >
-          <div className="flex flex-1 items-center gap-3">
-          <div className="shrink-0" style={{ width: 160, height: 160 }}>
+          <div className="flex flex-1 flex-col items-center justify-center gap-2">
+          <div className="shrink-0" style={{ width: 132, height: 132 }}>
           <ResponsiveContainer width="100%" height="100%">
             <PieChart>
               <Pie
@@ -616,13 +616,13 @@ export function OverviewPage() {
         </Panel>
 
         <Panel
-          className="flex h-full flex-col"
+          className="flex flex-1 flex-col"
           title="Doanh thu theo khu vực"
           code="CH-OV-05"
           isEmpty={data.byBranch.length === 0}
         >
-          <div className="flex flex-1 items-center gap-3">
-          <div className="shrink-0" style={{ width: 160, height: 160 }}>
+          <div className="flex flex-1 flex-col items-center justify-center gap-2">
+          <div className="shrink-0" style={{ width: 132, height: 132 }}>
           <ResponsiveContainer width="100%" height="100%">
             <PieChart>
               <Pie
@@ -667,6 +667,7 @@ export function OverviewPage() {
           <SideLegend rows={data.byBranch.map((r) => ({ ...r, name: regionLabel(r.name) }))} />
           </div>
         </Panel>
+        </div>
       </div>
 
       <Panel title="🚩Chỉ số nổi bật" subtitle={"\n"} isEmpty={data.insights.length === 0}>
