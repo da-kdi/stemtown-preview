@@ -155,14 +155,14 @@ function TourKpi({ label, def, value, unit, delta, sub }: { label: string; def: 
 }
 
 function Delta({ a, b, label }: { a: number; b: number; label: string }) {
-  if (!b) return <span className="text-muted-foreground">Kỳ trước ({label}) chưa có số</span>;
+  if (!b) return <span className="text-muted-foreground" title={`Kỳ trước (${label}) chưa có số`}>Kỳ trước: —</span>;
   const d = a / b - 1;
   return (
     <>
       <b style={{ color: d === 0 ? undefined : d > 0 ? C_OK : C_WARN }}>
         {d > 0 ? "▲" : d < 0 ? "▼" : "■"} {Math.abs(Math.round(d * 100))}%
       </b>
-      <span className="text-muted-foreground"> so với {label}</span>
+      <span className="text-muted-foreground" title={`So với kỳ trước (${label})`}> vs kỳ trước</span>
     </>
   );
 }
@@ -495,7 +495,7 @@ function KpiRow({ k, kp, cs, rows, lbPrev, cfg, today }: { k: Kpi; kp: Kpi; cs: 
         value={formatNumber(k.n)}
         unit="tour"
         delta={<Delta a={k.n} b={kp.n} label={lbPrev} />}
-        sub={<><b>{k.schools}</b> trường / đơn vị</>}
+        sub={<><b>{k.schools}</b> trường</>}
       />
       <TourKpi
         label="Học sinh theo hợp đồng"
@@ -503,21 +503,21 @@ function KpiRow({ k, kp, cs, rows, lbPrev, cfg, today }: { k: Kpi; kp: Kpi; cs: 
         value={formatNumber(k.hs)}
         unit="HS"
         delta={<Delta a={k.hs} b={kp.hs} label={lbPrev} />}
-        sub={k.ntN ? <>Nghiệm thu <b>{formatNumber(k.tt)}</b> / {formatNumber(k.ttHs)} HS ({pct(k.tt / k.ttHs)})</> : "Chưa có tour nghiệm thu trong kỳ"}
+        sub={k.ntN ? <>Nghiệm thu <b>{formatNumber(k.tt)}</b>/{formatNumber(k.ttHs)} · {pct(k.tt / k.ttHs)}</> : "Nghiệm thu: —"}
       />
       <TourKpi
         label="Doanh thu dự kiến"
         def='Cột "Doanh thu dự kiến"; ô trống thì = Giá vé × SL HS. Là doanh thu theo hợp đồng, chưa phải doanh thu ghi nhận.'
         value={money(k.dk)}
         delta={<Delta a={k.dk} b={kp.dk} label={lbPrev} />}
-        sub={<>Tour sắp tới: <b>{money(upDk)}</b></>}
+        sub={<>Sắp tới <b>{money(upDk)}</b></>}
       />
       <TourKpi
         label="Doanh thu nghiệm thu"
         def='Cột "DT THỰC TẾ" (SL TT điểm danh × Giá vé) của tour đã có số điểm danh. Chưa đối chiếu với biên bản nghiệm thu và sổ Kế toán. Thực thu cần dữ liệu ngân hàng nên chưa hiển thị.'
         value={k.ntN ? money(k.nt) : "—"}
-        delta={k.ntN ? <span className="text-muted-foreground">{k.ntN} tour, dự kiến của các tour này {money(k.ntDk)}</span> : undefined}
-        sub="Thực thu: chưa đủ dữ liệu để tính chỉ số này"
+        delta={k.ntN ? <span className="text-muted-foreground">{k.ntN} tour · dự kiến {money(k.ntDk)}</span> : undefined}
+        sub={<span title="Chưa đủ dữ liệu để tính thực thu (cần dữ liệu ngân hàng)">Thực thu: —</span>}
       />
       <TourKpi
         label="Công suất lấp đầy"
@@ -528,7 +528,7 @@ function KpiRow({ k, kp, cs, rows, lbPrev, cfg, today }: { k: Kpi; kp: Kpi; cs: 
             <i className="block h-full rounded" style={{ width: `${Math.min(100, (cs.util || 0) * 100)}%`, background: C_PLAN }} />
           </div>
         }
-        sub={<>{cs.n} buổi mở; <b>{cs.empty}</b> buổi trống, {cs.part} còn chỗ phía trước</>}
+        sub={<span title="Buổi mở · buổi trống · buổi còn chỗ phía trước">{cs.n} mở · <b>{cs.empty}</b> trống · {cs.part} còn chỗ</span>}
       />
     </div>
   );
