@@ -392,7 +392,9 @@ export function TourInsights({ model, onGoCalendar, onPickDay, listHost, dayFocu
 
       {/* Hàng 3: Top trường + Số lần hợp tác */}
       <div className="grid items-stretch gap-4 xl:grid-cols-2 [&>*]:min-w-0">
-        <div className="flex min-w-0 flex-col gap-4">
+        {/* Cột trái cao bằng cột phải (heatmap); bảng Theo Sale trượt dọc trong khung riêng */}
+        <div className="relative min-h-[460px] min-w-0">
+        <div className="flex flex-col gap-4 xl:absolute xl:inset-0">
         <Panel
           title="Trường / đơn vị có doanh thu dự kiến cao nhất"
           code="CH-B2B-04"
@@ -405,9 +407,10 @@ export function TourInsights({ model, onGoCalendar, onPickDay, listHost, dayFocu
             selected={f.school}
           />
         </Panel>
-        <Panel title="Theo Sale">
+        <Panel title="Theo Sale" className="flex min-h-[150px] flex-1 flex-col overflow-hidden">
         <SaleTable rows={rows} today={today} cfg={cfg} selected={f.sale} onPick={(v) => setFilter("sale", v)} />
       </Panel>
+        </div>
         </div>
     <Panel
         className="flex h-full flex-col"
@@ -732,9 +735,9 @@ function SaleTable({ rows, today, cfg, selected, onPick }: { rows: B2BTour[]; to
   if (!L.length) return <p className="py-8 text-center text-sm text-muted-foreground">Không có dữ liệu phù hợp với bộ lọc hiện tại.</p>;
   const warn = (n: number) => (n ? <b style={{ color: C_WARN }}>{n}</b> : "—");
   return (
-    <div className="overflow-x-auto">
+    <div className="min-h-0 flex-1 overflow-auto">
       <table className="w-full text-xs">
-        <thead>
+        <thead className="sticky top-0 bg-card">
           <tr className="border-b border-border text-left text-muted-foreground">
             <th className="px-2 py-1.5">Sale</th>
             {["Tour", "HS", "DT dự kiến", "DT nghiệm thu", "Chưa chốt HĐ", "Chờ nghiệm thu"].map((h) => (
