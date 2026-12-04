@@ -183,10 +183,12 @@ export function TourInsights({ model, onGoCalendar, onPickDay, listHost, dayFocu
   const { tours: all, dq, cap, cfg, today } = model;
   const T = useMemo(() => onlyTours(all), [all]);
 
-  const [custom, setCustom] = useState<{ from: string; to: string }>(() => {
-    const r = periodOf("next30", today, [], undefined);
-    return { from: r[0], to: r[1] };
-  });
+  /** null = không chọn khoảng nào → tự lấy toàn bộ dữ liệu. */
+  const [customSel, setCustomSel] = useState<{ from: string; to: string } | null>(null);
+  const allR = useMemo(() => periodOf("all", today, all), [today, all]);
+  const custom = customSel ?? { from: allR[0], to: allR[1] };
+  const setCustom = (v: { from: string; to: string } | ((c: { from: string; to: string }) => { from: string; to: string })) =>
+    setCustomSel(typeof v === "function" ? v(custom) : v);
   const per: PeriodKey = "custom";
   const [f, setF] = useState<Filters>(EMPTY_FILTERS);
   const setFilter = (k: keyof Filters, v: string) => setF((s) => ({ ...s, [k]: s[k] === v && k !== "q" ? "" : v }));
@@ -257,7 +259,6 @@ export function TourInsights({ model, onGoCalendar, onPickDay, listHost, dayFocu
       return [ymdOf(a.getUTCFullYear(), a.getUTCMonth() + 1, 1), ymdOf(a.getUTCFullYear(), a.getUTCMonth() + 4, 0)];
     };
     return [
-      { label: "30 ngày tới", r: periodOf("next30", today, all) },
       { label: "Tháng này", r: mon(0) },
       { label: "Tháng sau", r: mon(1) },
       { label: "Tháng trước", r: mon(-1) },
@@ -265,7 +266,6 @@ export function TourInsights({ model, onGoCalendar, onPickDay, listHost, dayFocu
       { label: "Quý TC trước", r: qR(-1) },
       { label: "Năm TC này", r: fyR(0) },
       { label: "Năm TC trước", r: fyR(-1) },
-      { label: "Toàn bộ dữ liệu", r: periodOf("all", today, all) },
     ];
   }, [today, all]);
 
@@ -291,12 +291,12 @@ export function TourInsights({ model, onGoCalendar, onPickDay, listHost, dayFocu
           <span className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">Chọn nhanh</span>
           <div className="flex flex-wrap gap-1">
             {quick.map((q) => {
-              const active = custom.from === q.r[0] && custom.to === q.r[1];
+              const active = customSel !== null && customSel.from === q.r[0] && customSel.to === q.r[1];
               return (
                 <button
                   key={q.label}
                   type="button"
-                  onClick={() => (setCustom({ from: q.r[0], to: q.r[1] }), setChartFocus(null), onClearDay?.())}
+                  onClick={() => (setCustomSel(active ? null : { from: q.r[0], to: q.r[1] }), setChartFocus(null), onClearDay?.())}
                   className={cn("rounded-full border px-2.5 py-1 text-xs font-semibold transition-colors", active ? "border-primary bg-primary text-primary-foreground" : "border-input text-muted-foreground hover:bg-secondary")}
                 >
                   {q.label}
