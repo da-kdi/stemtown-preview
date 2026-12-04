@@ -612,9 +612,6 @@ function CvaChart({ rows, fy, today, cfg, focus, onPick }: { rows: B2BTour[]; fy
         <span className="inline-flex items-center gap-1.5"><i className="inline-block h-2.5 w-3 rounded-sm" style={{ background: C_PLAN }} />SL HS hợp đồng</span>
         <span className="inline-flex items-center gap-1.5"><i className="inline-block h-2.5 w-3 rounded-sm" style={{ background: C_DONE }} />SL HS nghiệm thu</span>
       </div>
-      <p className="mb-1 text-xs text-muted-foreground">
-        So sánh trên {c.nT} tour đã có số điểm danh: {formatNumber(c.tt)} / {formatNumber(c.hs)} HS ({pct(c.tt / c.hs)}). Chênh lệch là số học sinh, không phải chênh lệch doanh thu.{miss ? ` ${miss} tour đã đi còn thiếu số điểm danh.` : ""}
-      </p>
       <div className="h-[238px]">
         <ResponsiveContainer width="100%" height="100%">
           <BarChart data={c.pts} margin={{ top: 18, right: 8, left: 0, bottom: 0 }} barGap={2} style={{ cursor: "pointer" }} onClick={(e) => { const l = (e as { activeLabel?: string } | null)?.activeLabel; const b = bk.find((x) => x.l === l); if (b) onPick({ a: b.a, b: b.b, l: b.l }); }}>
