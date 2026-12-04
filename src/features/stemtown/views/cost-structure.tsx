@@ -1082,7 +1082,7 @@ export function CostStructurePage() {
               }}
             />
             <Bar dataKey="tt" name="Chi phí kỳ này" fill="#1C4C97" cursor="pointer" radius={0} maxBarSize={44} onClick={(e: BridgeDatum) => drill(e)}>
-              <LabelList dataKey="tt" position="top" fontSize={10} fill="var(--foreground)" formatter={(v: unknown) => (typeof v === "number" ? (v >= 1e9 ? nf(1).format(v / 1e9) + "tỷ" : String(Math.round(v / 1e6))) : "")} />
+              <LabelList dataKey="tt" position="top" fontSize={10} fill="var(--foreground)" formatter={(v: unknown) => (typeof v === "number" ? lblV(v) : "")} />
             </Bar>
             <Bar dataKey="tt_truoc" name={d.prevLabel || "Kỳ trước"} hide={!d.prevLabel} legendType={d.prevLabel ? "square" : "none"} fill="#BFD9F2" cursor="pointer" radius={0} maxBarSize={44} onClick={(e: BridgeDatum) => drill(e)}>
             </Bar>
