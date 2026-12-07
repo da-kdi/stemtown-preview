@@ -19,8 +19,8 @@ export type CostRow = {
   ke_hoach: number | null;
   thuc_te: number | null;
 };
-export type PhanLoai = "Biến phí" | "Định phí" | "Bán biến đổi";
-export const PHAN_LOAI: PhanLoai[] = ["Biến phí", "Định phí", "Bán biến đổi"];
+export type PhanLoai = "Biến phí" | "Định phí";
+export const PHAN_LOAI: PhanLoai[] = ["Biến phí", "Định phí"];
 export type RevRow = {
   thang: string;
   thu_tu: number;
@@ -31,22 +31,17 @@ export type RevRow = {
   vol_thuc_te?: number | null;
 };
 
-/** BẢN NHÁP phân loại theo khoản mục (chờ Tài chính duyệt). Khóa: cấp 2 hoặc cấp 3. */
+/** BẢN NHÁP phân loại theo khoản mục (chờ Tài chính duyệt): chỉ Biến phí / Định phí. Khóa: cấp 2 hoặc cấp 3. */
 export function draftClass(cap1: string, cap2: string, cap3: string | null): PhanLoai {
   const k2 = cap2.toLowerCase();
-  if (cap1 === "VẬN HÀNH GIẢNG DẠY") {
-    if (k2.includes("vật tư giảng dạy") || k2.includes("vận chuyển vật tư")) return "Biến phí";
-    if (k2.includes("sửa chữa")) return "Định phí";
-    return "Bán biến đổi";
-  }
-  if (cap1 === "BÁN HÀNG") return k2.includes("theo %dt") ? "Biến phí" : "Bán biến đổi";
-  if (cap1 === "R&D") return k2.includes("thuê ngoài") ? "Bán biến đổi" : "Định phí";
-  if (cap1 === "HÀNH CHÍNH VĂN PHÒNG")
-    return /vé máy bay|grab|hội nghị|gtgt|cp khác/.test(k2) ? "Bán biến đổi" : "Định phí";
-  if (cap1 === "CHI PHÍ LƯƠNG VÀ PHÚC LỢI")
-    return /part-time|trợ giảng|^kinh doanh$/.test(k2) ? "Bán biến đổi" : "Định phí";
   void cap3;
-  return "Định phí"; // IT&CDS, khấu hao, tài chính
+  // Biến phí = tăng giảm theo doanh thu / số lượt khách / số buổi dạy; còn lại là định phí.
+  if (cap1 === "VẬN HÀNH GIẢNG DẠY") return k2.includes("sửa chữa") ? "Định phí" : "Biến phí";
+  if (cap1 === "BÁN HÀNG") return k2.includes("theo %dt") ? "Biến phí" : "Định phí";
+  if (cap1 === "HÀNH CHÍNH VĂN PHÒNG") return /gtgt|lệ phí|phí ck/.test(k2) ? "Biến phí" : "Định phí";
+  if (cap1 === "CHI PHÍ LƯƠNG VÀ PHÚC LỢI")
+    return /part-time|trợ giảng|^kinh doanh$/.test(k2) ? "Biến phí" : "Định phí";
+  return "Định phí"; // R&D, IT&CDS, khấu hao, tài chính
 }
 export type CostData = { chiPhi: CostRow[]; doanhThu: RevRow[] };
 
@@ -289,7 +284,7 @@ function buildWorkbook(data: CostData | null, forReport?: { rows: unknown[][]; t
     ["3. Tháng chưa chốt: để trống ô TT. Tháng gần nhất có TT được xem là tháng chốt số."],
     ["4. Cột Ghi chú \"PL Kế toán chưa tách\": dashboard gắn dấu ⚠ cho các khoản mục này."],
     ["5. Sheet \"Doanh thu & Volume\": doanh thu và volume (số lượt khách = đơn B2C + học sinh B2B nghiệm thu) kế hoạch / thực tế theo tháng, dùng cho tỷ lệ Chi phí / Doanh thu, ngân sách linh hoạt và chi phí trên mỗi lượt khách."],
-    ["5b. Cột Phân loại (Biến phí / Định phí / Bán biến đổi): hiện là BẢN NHÁP do Claude đề xuất, chờ Tài chính duyệt. Tài chính sửa trực tiếp cột này rồi import lại."],
+    ["5b. Cột Phân loại (Biến phí / Định phí): hiện là BẢN NHÁP do Claude đề xuất, chờ Tài chính duyệt. Tài chính sửa trực tiếp cột này rồi import lại."],
     ["6. Đơn vị: VNĐ. Sau khi điền xong dùng nút Import Excel trên dashboard."],
   ];
   const wg = XLSX.utils.aoa_to_sheet(guide);

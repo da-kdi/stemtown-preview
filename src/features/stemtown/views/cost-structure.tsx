@@ -38,6 +38,7 @@ import {
   type CostData,
   type CostRow,
   type RevRow,
+  draftClass,
 } from "@/features/stemtown/lib/cost-data";
 import { cn } from "@/lib/utils";
 
@@ -211,14 +212,19 @@ function Seg<T extends string>({ value, onChange, options }: { value: T; onChang
   );
 }
 
-const CLS_LIST = ["Biến phí", "Định phí", "Bán biến đổi", "Chưa phân loại"] as const;
+const CLS_LIST = ["Biến phí", "Định phí", "Chưa phân loại"] as const;
 const CLS_COLOR: Record<string, string> = {
   "Biến phí": "#E36511",
   "Định phí": "#1C4C97",
-  "Bán biến đổi": "#88CBF1",
   "Chưa phân loại": "#8C9199",
 };
-const clsOf = (r: CostRow) => r.phan_loai ?? "Chưa phân loại";
+// Dữ liệu cũ đã lưu có thể còn nhãn "Bán biến đổi" (đã bỏ): tính lại theo bản nháp mới.
+const clsOf = (r: CostRow) => {
+  const v = r.phan_loai as string | null | undefined;
+  if (v === "Biến phí" || v === "Định phí") return v;
+  if (v === "Bán biến đổi") return draftClass(r.cap1, r.cap2, r.cap3);
+  return "Chưa phân loại";
+};
 const vnd = (v: number | null | undefined) =>
   v == null || !isFinite(v) ? "—" : Math.abs(v) >= 1e6 ? `${nf(2).format(v / 1e6)} tr` : `${nf(0).format(v / 1e3)} nghìn`;
 const warn = (r: number | null) => (r == null ? undefined : r > 0.1 ? "#E36511" : r > 0.05 ? "#C98A00" : r < -0.05 ? GOOD : undefined);
@@ -241,7 +247,7 @@ export function CostStructurePage() {
   const [unitMode, setUnitMode] = useState<"value" | "dt" | "vol">("value");
   const [bridgeMode, setBridgeMode] = useState<"struct" | "behav">("struct");
   const [clsUnit, setClsUnit] = useState<"value" | "pct">("value");
-  const [clsPick, setClsPick] = useState<"Biến phí" | "Định phí" | "Bán biến đổi" | null>(null);
+  const [clsPick, setClsPick] = useState<"Biến phí" | "Định phí" | null>(null);
   const [tableA, setTableA] = useState<"proj" | "month">("proj");
   const [topPick, setTopPick] = useState<"vuot" | "duoi">("vuot");
   const [open, setOpen] = useState<Set<string>>(new Set());
@@ -568,7 +574,7 @@ export function CostStructurePage() {
     return Math.max(0, Math.floor((lo * 0.9) / 1e6) * 1e6);
   })();
   const classList = useMemo(() => {
-    const o: Record<string, string[]> = { "Biến phí": [], "Định phí": [], "Bán biến đổi": [] };
+    const o: Record<string, string[]> = { "Biến phí": [], "Định phí": [] };
     const seen = new Set<string>();
     for (const r of COST) {
       const k = `${r.cap1}|${r.cap2}|${r.cap3 ?? ""}`;
@@ -590,7 +596,7 @@ export function CostStructurePage() {
         ? [{ k: "tt", name: "Thực tế", color: "#2C8FF9" }]
         : splitBy === "group"
           ? d.nhomList.map((n) => ({ k: `g_${n}`, name: n, color: col(n) }))
-          : (["Biến phí", "Định phí", "Bán biến đổi"] as const).map((c) => ({ k: `tt_${c}`, name: c, color: CLS_COLOR[c] as string }));
+          : (["Biến phí", "Định phí"] as const).map((c) => ({ k: `tt_${c}`, name: c, color: CLS_COLOR[c] as string }));
     let cK = 0, cT = 0, dK = 0, dT = 0;
     const rows = d.series.map((o) => {
       const dk = denKh(o), dtt = denTt(o);
@@ -709,7 +715,6 @@ export function CostStructurePage() {
       cpu_kh: vk ? (o.kh as number) / vk : null,
       bien_u: u("tt_Biến phí"),
       dinh_u: u("tt_Định phí"),
-      ban_u: u("tt_Bán biến đổi"),
     };
   });
   function fillFromTabs() {
@@ -1004,7 +1009,7 @@ export function CostStructurePage() {
               onClick={(e: { value?: string }) => {
                 const v = String(e?.value ?? "");
                 if (splitBy === "group" && d.nhomList.includes(v)) toggleNhom(v);
-                else if (splitBy === "class" && (v === "Biến phí" || v === "Định phí" || v === "Bán biến đổi")) setClsPick((c) => (c === v ? null : v));
+                else if (splitBy === "class" && (v === "Biến phí" || v === "Định phí")) setClsPick((c) => (c === v ? null : v));
               }}
             />
             {chartA.keys.map((k) => (
@@ -1014,7 +1019,7 @@ export function CostStructurePage() {
                   position="center"
                   fontSize={10}
                   fontWeight={600}
-                  fill={k.name === "Bán biến đổi" ? "#1C4C97" : "#fff"}
+                  fill="#fff"
                   formatter={(v: unknown) => (typeof v === "number" && v >= chartA.maxStack * 0.07 ? chartA.lab(v) : "")}
                 />
               </Bar>
@@ -1145,7 +1150,7 @@ export function CostStructurePage() {
 
       {/* ===== 2. Chênh lệch và cơ cấu theo cấp (cùng một trạng thái khoan sâu) ===== */}
 
-      {/* ===== 3. Biến phí / Định phí / Bán biến đổi ===== */}
+      {/* ===== 3. Biến phí / Định phí ===== */}
       <div className="grid gap-4 xl:grid-cols-3 [&>*]:min-w-0">
         <Panel
           title="Cầu nối kế hoạch cùng kỳ → thực tế"
@@ -1217,7 +1222,7 @@ export function CostStructurePage() {
                 {d.cls.map((r) => (
                   <tr
                     key={r.c}
-                    onClick={() => r.c !== "Chưa phân loại" && setClsPick((c) => (c === r.c ? null : (r.c as "Biến phí" | "Định phí" | "Bán biến đổi")))}
+                    onClick={() => r.c !== "Chưa phân loại" && setClsPick((c) => (c === r.c ? null : (r.c as "Biến phí" | "Định phí")))}
                     className={cn("cursor-pointer border-b border-border hover:bg-secondary/60", clsPick === r.c && "bg-secondary")}
                   >
                     <td className="whitespace-nowrap px-2.5 py-1.5 text-left font-semibold">
@@ -1448,8 +1453,8 @@ export function CostStructurePage() {
           <li><b>Tiến độ dùng ngân sách năm</b> = Thực tế lũy kế / Kế hoạch cả năm, so với số tháng đã chốt / 12.</li>
           <li><b>Tỷ trọng</b> = Thực tế của dòng / Tổng chi phí thực tế lũy kế.</li>
           <li><b>Tỷ lệ chi phí / doanh thu</b> = Tổng chi phí / Doanh thu thực tế cùng kỳ. Doanh thu ở đây là số mẫu; khi ghép hệ thống thật sẽ lấy chỉ số Doanh thu chuẩn.</li>
-          <li><b>Phân loại (Biến phí / Định phí / Bán biến đổi):</b> BẢN NHÁP do Claude đề xuất, chờ Tài chính duyệt; sửa trong cột "Phân loại" của template rồi Import lại.</li>
-          <li><b>KH linh hoạt (biến phí)</b> = KH × (doanh thu thực tế / doanh thu KH) từng tháng. Định phí và bán biến đổi không điều chỉnh. Phần lệch của biến phí tách thành "do doanh thu lệch KH" và "do hiệu quả" (so KH linh hoạt).</li>
+          <li><b>Phân loại (Biến phí / Định phí):</b> BẢN NHÁP do Claude đề xuất, chờ Tài chính duyệt; sửa trong cột "Phân loại" của template rồi Import lại.</li>
+          <li><b>KH linh hoạt (biến phí)</b> = KH × (doanh thu thực tế / doanh thu KH) từng tháng. Định phí không điều chỉnh. Phần lệch của biến phí tách thành "do doanh thu lệch KH" và "do hiệu quả" (so KH linh hoạt).</li>
           <li><b>Dự phóng cả năm</b> = thực tế lũy kế / số tháng đã chốt × 12. Cảnh báo vàng: vượt ngân sách trên 5%; cam: trên 10%.</li>
           <li><b>Chi phí / lượt khách</b> = chi phí / (đơn B2C + học sinh B2B nghiệm thu).</li>
           <li><b>Lọc chéo:</b> bấm thanh nhóm (cấp 1), dòng breakdown hoặc dòng bảng (cấp 2), cột tháng để lọc toàn trang; bấm lại hoặc nút × để bỏ.</li>
