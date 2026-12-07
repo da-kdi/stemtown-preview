@@ -40,6 +40,7 @@ import {
   type RevRow,
   draftClass,
 } from "@/features/stemtown/lib/cost-data";
+import { CostFormTable } from "@/features/stemtown/views/cost-form-table";
 import { cn } from "@/lib/utils";
 
 /* ================================================================== */
@@ -811,6 +812,7 @@ export function CostStructurePage() {
     <DashboardShell
       title="Cấu trúc chi phí"
       description=""
+      tableView={<CostFormTable rows={COST} />}
       badge={imported ? "Dữ liệu đã nhập" : "Dữ liệu mẫu – form gốc chưa có số liệu"}
       actions={
         <>
