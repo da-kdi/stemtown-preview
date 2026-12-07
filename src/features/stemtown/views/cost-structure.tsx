@@ -642,7 +642,7 @@ export function CostStructurePage() {
     });
     const f = pctMode ? (v: number) => pct(v) : ty;
     return (
-      <ResponsiveContainer width="100%" height={210}>
+      <ResponsiveContainer width="100%" height={170}>
         <ComposedChart data={data} margin={{ top: 20, right: 8, left: 0, bottom: 0 }}>
           <CartesianGrid strokeDasharray="3 3" stroke={CHART_COLORS.grid} vertical={false} />
           <XAxis dataKey="thang" {...axisProps} />
@@ -1092,7 +1092,7 @@ export function CostStructurePage() {
         code="CP-03"
         isEmpty={d.itemsList.length === 0}
       >
-        <ResponsiveContainer width="100%" height={440}>
+        <ResponsiveContainer width="100%" height={500}>
           <BarChart data={d.itemsList.slice(0, 6)} barGap={3} barCategoryGap="14%" margin={{ top: 20, right: 8, left: 0, bottom: 0 }}>
             <CartesianGrid strokeDasharray="3 3" stroke={CHART_COLORS.grid} vertical={false} />
             <XAxis
@@ -1191,7 +1191,7 @@ export function CostStructurePage() {
 
       {/* ===== 3. Biến phí / Định phí ===== */}
       <div className="grid gap-4 xl:grid-cols-2 [&>*]:min-w-0">
-      <div className="grid gap-4 md:grid-cols-2 xl:col-span-2 [&>*]:min-w-0">
+      <div className="grid gap-4 md:grid-cols-2 xl:col-span-2 xl:grid-cols-[1.35fr_1fr] [&>*]:min-w-0">
       <Panel
         title="Biến phí: thực tế so với KH linh hoạt"
         code="CP-04a"
