@@ -642,7 +642,7 @@ export function CostStructurePage() {
     });
     const f = pctMode ? (v: number) => pct(v) : ty;
     return (
-      <ResponsiveContainer width="100%" height={290}>
+      <ResponsiveContainer width="100%" height={210}>
         <ComposedChart data={data} margin={{ top: 20, right: 8, left: 0, bottom: 0 }}>
           <CartesianGrid strokeDasharray="3 3" stroke={CHART_COLORS.grid} vertical={false} />
           <XAxis dataKey="thang" {...axisProps} />
