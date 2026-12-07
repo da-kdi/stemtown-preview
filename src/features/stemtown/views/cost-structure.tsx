@@ -1050,24 +1050,41 @@ export function CostStructurePage() {
           </ComposedChart>
         </ResponsiveContainer>
       </Panel>
-      <div className="grid gap-4 md:grid-cols-2 [&>*]:min-w-0">
       <Panel
-        title="Biến phí: thực tế so với KH linh hoạt"
-        code="CP-04a"
-        isEmpty={d.series.length === 0}
-        action={clsUnitSeg}
+        title="Cầu nối kế hoạch cùng kỳ → thực tế"
+        code="CP-02"
+        isEmpty={bridgeData.length <= 2}
+        action={<Seg value={bridgeMode} onChange={setBridgeMode} options={[{ k: "struct", l: "Theo khoản mục" }, { k: "behav", l: "Theo hành vi" }]} />}
       >
-        {clsChart("Biến phí")}
+        <ResponsiveContainer width="100%" height={340}>
+          <BarChart data={bridgeData} margin={{ top: 22, right: 8, left: 0, bottom: 8 }}>
+            <CartesianGrid strokeDasharray="3 3" stroke={CHART_COLORS.grid} vertical={false} />
+            <XAxis dataKey="ten" {...axisProps} interval={0} height={72} angle={-25} textAnchor="end" tickFormatter={(v: string) => (v.length > 18 ? `${v.slice(0, 18)}…` : v)} />
+            <YAxis {...axisProps} width={52} tickFormatter={shortLabel} domain={[bridgeLo, "auto"]} allowDataOverflow />
+            <Tooltip
+              cursor={{ fill: "var(--secondary)" }}
+              content={({ active, payload }) => {
+                const p = payload?.[0]?.payload as (typeof d.bridge)[number] | undefined;
+                return active && p ? (
+                  <TooltipBox label={p.ten}>
+                    <p>{p.cap === -1 ? ty(p.v) : `Chênh lệch: ${sty(p.v)}`}</p>
+                  </TooltipBox>
+                ) : null;
+              }}
+            />
+            <Bar dataKey="base" stackId="w" fill="transparent" isAnimationActive={false} />
+            <Bar dataKey="total" stackId="w" fill="#1C4C97">
+              <LabelList dataKey="total" position="top" fontSize={10} fontWeight={600} fill="var(--foreground)" formatter={(v: unknown) => (typeof v === "number" && v > 0 ? lblV(v) : "")} />
+            </Bar>
+            <Bar dataKey="up" stackId="w" fill="#E36511" cursor="pointer" onClick={(e: BridgeDatum) => drill(e)}>
+              <LabelList dataKey="up" position="top" fontSize={9} fill="var(--foreground)" formatter={(v: unknown) => (typeof v === "number" && v >= 1e5 ? lblD(v) : "")} />
+            </Bar>
+            <Bar dataKey="down" stackId="w" fill={GOOD} cursor="pointer" onClick={(e: BridgeDatum) => drill(e)}>
+              <LabelList dataKey="down" position="top" fontSize={9} fill="var(--foreground)" formatter={(v: unknown) => (typeof v === "number" && v >= 1e5 ? lblD(-v) : "")} />
+            </Bar>
+          </BarChart>
+        </ResponsiveContainer>
       </Panel>
-      <Panel
-        title="Định phí: thực tế so với kế hoạch"
-        code="CP-04b"
-        isEmpty={d.series.length === 0}
-        action={clsUnitSeg}
-      >
-        {clsChart("Định phí")}
-      </Panel>
-      </div>
       </div>
       <div className="flex min-w-0 flex-col gap-4">
       <Panel
@@ -1174,42 +1191,26 @@ export function CostStructurePage() {
 
       {/* ===== 3. Biến phí / Định phí ===== */}
       <div className="grid gap-4 xl:grid-cols-2 [&>*]:min-w-0">
+      <div className="grid gap-4 md:grid-cols-2 xl:col-span-2 [&>*]:min-w-0">
+      <Panel
+        title="Biến phí: thực tế so với KH linh hoạt"
+        code="CP-04a"
+        isEmpty={d.series.length === 0}
+        action={clsUnitSeg}
+      >
+        {clsChart("Biến phí")}
+      </Panel>
+      <Panel
+        title="Định phí: thực tế so với kế hoạch"
+        code="CP-04b"
+        isEmpty={d.series.length === 0}
+        action={clsUnitSeg}
+      >
+        {clsChart("Định phí")}
+      </Panel>
+      </div>
         <Panel
-          title="Cầu nối kế hoạch cùng kỳ → thực tế"
-          code="CP-02"
-          isEmpty={bridgeData.length <= 2}
-          action={<Seg value={bridgeMode} onChange={setBridgeMode} options={[{ k: "struct", l: "Theo khoản mục" }, { k: "behav", l: "Theo hành vi" }]} />}
-        >
-          <ResponsiveContainer width="100%" height={340}>
-            <BarChart data={bridgeData} margin={{ top: 22, right: 8, left: 0, bottom: 8 }}>
-              <CartesianGrid strokeDasharray="3 3" stroke={CHART_COLORS.grid} vertical={false} />
-              <XAxis dataKey="ten" {...axisProps} interval={0} height={72} angle={-25} textAnchor="end" tickFormatter={(v: string) => (v.length > 18 ? `${v.slice(0, 18)}…` : v)} />
-              <YAxis {...axisProps} width={52} tickFormatter={shortLabel} domain={[bridgeLo, "auto"]} allowDataOverflow />
-              <Tooltip
-                cursor={{ fill: "var(--secondary)" }}
-                content={({ active, payload }) => {
-                  const p = payload?.[0]?.payload as (typeof d.bridge)[number] | undefined;
-                  return active && p ? (
-                    <TooltipBox label={p.ten}>
-                      <p>{p.cap === -1 ? ty(p.v) : `Chênh lệch: ${sty(p.v)}`}</p>
-                    </TooltipBox>
-                  ) : null;
-                }}
-              />
-              <Bar dataKey="base" stackId="w" fill="transparent" isAnimationActive={false} />
-              <Bar dataKey="total" stackId="w" fill="#1C4C97">
-                <LabelList dataKey="total" position="top" fontSize={10} fontWeight={600} fill="var(--foreground)" formatter={(v: unknown) => (typeof v === "number" && v > 0 ? lblV(v) : "")} />
-              </Bar>
-              <Bar dataKey="up" stackId="w" fill="#E36511" cursor="pointer" onClick={(e: BridgeDatum) => drill(e)}>
-                <LabelList dataKey="up" position="top" fontSize={9} fill="var(--foreground)" formatter={(v: unknown) => (typeof v === "number" && v >= 1e5 ? lblD(v) : "")} />
-              </Bar>
-              <Bar dataKey="down" stackId="w" fill={GOOD} cursor="pointer" onClick={(e: BridgeDatum) => drill(e)}>
-                <LabelList dataKey="down" position="top" fontSize={9} fill="var(--foreground)" formatter={(v: unknown) => (typeof v === "number" && v >= 1e5 ? lblD(-v) : "")} />
-              </Bar>
-            </BarChart>
-          </ResponsiveContainer>
-        </Panel>
-        <Panel
+          className="xl:col-span-2"
           title="So sánh 3 loại chi phí trong kỳ"
           code="CP-05"
           isEmpty={d.cls.length === 0}
