@@ -642,7 +642,7 @@ export function CostStructurePage() {
     });
     const f = pctMode ? (v: number) => pct(v) : ty;
     return (
-      <ResponsiveContainer width="100%" height={340}>
+      <ResponsiveContainer width="100%" height={290}>
         <ComposedChart data={data} margin={{ top: 20, right: 8, left: 0, bottom: 0 }}>
           <CartesianGrid strokeDasharray="3 3" stroke={CHART_COLORS.grid} vertical={false} />
           <XAxis dataKey="thang" {...axisProps} />
@@ -983,8 +983,9 @@ export function CostStructurePage() {
         )}
       </div>
       <div className="grid gap-4 xl:grid-cols-[1.35fr_1fr] [&>*]:min-w-0">
+      <div className="flex min-w-0 flex-col gap-4">
       <Panel
-        className="flex h-full flex-col"
+        className="flex flex-col"
         title="Chi phí theo tháng và lũy kế"
         code="CP-01"
         isEmpty={chartA.rows.length === 0}
@@ -1049,13 +1050,32 @@ export function CostStructurePage() {
           </ComposedChart>
         </ResponsiveContainer>
       </Panel>
+      <div className="grid gap-4 md:grid-cols-2 [&>*]:min-w-0">
+      <Panel
+        title="Biến phí: thực tế so với KH linh hoạt"
+        code="CP-04a"
+        isEmpty={d.series.length === 0}
+        action={clsUnitSeg}
+      >
+        {clsChart("Biến phí")}
+      </Panel>
+      <Panel
+        title="Định phí: thực tế so với kế hoạch"
+        code="CP-04b"
+        isEmpty={d.series.length === 0}
+        action={clsUnitSeg}
+      >
+        {clsChart("Định phí")}
+      </Panel>
+      </div>
+      </div>
       <div className="flex min-w-0 flex-col gap-4">
       <Panel
         title={`Cơ cấu chi phí, cấp ${d.lvl}`}
         code="CP-03"
         isEmpty={d.itemsList.length === 0}
       >
-        <ResponsiveContainer width="100%" height={320}>
+        <ResponsiveContainer width="100%" height={440}>
           <BarChart data={d.itemsList.slice(0, 6)} barGap={3} barCategoryGap="14%" margin={{ top: 20, right: 8, left: 0, bottom: 0 }}>
             <CartesianGrid strokeDasharray="3 3" stroke={CHART_COLORS.grid} vertical={false} />
             <XAxis
@@ -1106,9 +1126,9 @@ export function CostStructurePage() {
           </BarChart>
         </ResponsiveContainer>
       </Panel>
-      <Panel title="Chi phí theo nhóm" code="CP-08" isEmpty={d.theoNhom.length === 0}>
+      <Panel className="flex-1" title="Chi phí theo nhóm" code="CP-08" isEmpty={d.theoNhom.length === 0}>
         <div className="flex flex-wrap items-center gap-3">
-          <div className="relative h-[160px] w-[160px] shrink-0">
+          <div className="relative h-[200px] w-[200px] shrink-0">
             <ResponsiveContainer width="100%" height="100%">
               <PieChart>
                 <Pie data={d.theoNhom.filter((x) => x.tt > 0)} dataKey="tt" nameKey="ten" innerRadius={48} outerRadius={78} paddingAngle={1} stroke="none" isAnimationActive={false} cursor="pointer" onClick={(e: { ten?: string }) => e?.ten && toggleNhom(e.ten)}>
@@ -1153,7 +1173,7 @@ export function CostStructurePage() {
       {/* ===== 2. Chênh lệch và cơ cấu theo cấp (cùng một trạng thái khoan sâu) ===== */}
 
       {/* ===== 3. Biến phí / Định phí ===== */}
-      <div className="grid gap-4 xl:grid-cols-3 [&>*]:min-w-0">
+      <div className="grid gap-4 xl:grid-cols-2 [&>*]:min-w-0">
         <Panel
           title="Cầu nối kế hoạch cùng kỳ → thực tế"
           code="CP-02"
@@ -1190,23 +1210,6 @@ export function CostStructurePage() {
           </ResponsiveContainer>
         </Panel>
         <Panel
-          title="Biến phí: thực tế so với KH linh hoạt"
-          code="CP-04a"
-          isEmpty={d.series.length === 0}
-          action={clsUnitSeg}
-        >
-          {clsChart("Biến phí")}
-        </Panel>
-        <Panel
-          title="Định phí: thực tế so với kế hoạch"
-          code="CP-04b"
-          isEmpty={d.series.length === 0}
-          action={clsUnitSeg}
-        >
-          {clsChart("Định phí")}
-        </Panel>
-        <Panel
-          className="xl:col-span-3"
           title="So sánh 3 loại chi phí trong kỳ"
           code="CP-05"
           isEmpty={d.cls.length === 0}
