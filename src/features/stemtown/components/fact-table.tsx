@@ -1,3 +1,4 @@
+import { useCan } from "@/features/stemtown/lib/access";
 import { Download, SlidersHorizontal } from "lucide-react";
 import { useMemo, useState, type CSSProperties } from "react";
 
@@ -32,6 +33,7 @@ export function FactTable<T>({
   fileName: string;
   pageSize?: number;
 }) {
+  const canDl = useCan("download");
   const [visible, setVisible] = useState<string[]>(columns.map((c) => c.key));
   const [showPicker, setShowPicker] = useState(false);
   const [limit, setLimit] = useState(pageSize);
@@ -67,13 +69,15 @@ export function FactTable<T>({
           >
             <SlidersHorizontal className="size-3.5" /> Chọn cột
           </button>
-          <button
-            type="button"
-            onClick={exportCsv}
-            className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-primary px-2.5 text-xs font-medium text-primary-foreground transition-colors hover:bg-primary/90"
-          >
-            <Download className="size-3.5" /> Xuất CSV
-          </button>
+          {canDl && (
+            <button
+              type="button"
+              onClick={exportCsv}
+              className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-primary px-2.5 text-xs font-medium text-primary-foreground transition-colors hover:bg-primary/90"
+            >
+              <Download className="size-3.5" /> Xuất CSV
+            </button>
+          )}
           {showPicker && (
             <div className="absolute top-9 right-0 z-20 w-56 rounded-lg border border-border bg-popover p-2 shadow-lg">
               {columns.map((c) => (

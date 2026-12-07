@@ -3,6 +3,7 @@ import { useRef, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { IconButton } from "@/features/stemtown/components/icon-button";
+import { useCan } from "@/features/stemtown/lib/access";
 import {
   clearImportedB2B,
   downloadB2BTemplate,
@@ -43,6 +44,8 @@ export function ImportDataBar({
   accept = ".csv,.json,text/csv,application/json",
 }: Props) {
   const inputRef = useRef<HTMLInputElement>(null);
+  const canDl = useCan("download");
+  const canImp = useCan("import");
   const [status, setStatus] = useState<{ kind: "ok" | "error"; text: string } | null>(null);
 
   async function handleFile(file: File) {
@@ -61,6 +64,7 @@ export function ImportDataBar({
     }
   }
 
+  if (!canDl && !canImp) return null;
   return (
     <div className={inline ? "flex flex-wrap items-center gap-2" : "flex flex-wrap items-center gap-2 rounded-xl border border-border bg-card px-3 py-1.5"}>
       {!inline && (
@@ -83,9 +87,9 @@ export function ImportDataBar({
 
       {inline ? (
         <>
-          <IconButton label={templateLabel} icon={Download} onClick={() => downloadTemplate()} />
-          <IconButton label="Import Data" icon={Upload} onClick={() => inputRef.current?.click()} primary />
-          {imported && (
+          {canDl && <IconButton label={templateLabel} icon={Download} onClick={() => downloadTemplate()} />}
+          {canImp && <IconButton label="Import Data" icon={Upload} onClick={() => inputRef.current?.click()} primary />}
+          {imported && canImp && (
             <IconButton
               label="Dùng lại dữ liệu mẫu"
               icon={RotateCcw}
@@ -99,13 +103,17 @@ export function ImportDataBar({
         </>
       ) : (
         <>
-      <Button variant="outline" size="sm" onClick={() => downloadTemplate()}>
-        <Download className="size-4" /> {templateLabel}
-      </Button>
-      <Button size="sm" onClick={() => inputRef.current?.click()}>
-        <Upload className="size-4" /> Import Data
-      </Button>
-      {imported && (
+      {canDl && (
+        <Button variant="outline" size="sm" onClick={() => downloadTemplate()}>
+          <Download className="size-4" /> {templateLabel}
+        </Button>
+      )}
+      {canImp && (
+        <Button size="sm" onClick={() => inputRef.current?.click()}>
+          <Upload className="size-4" /> Import Data
+        </Button>
+      )}
+      {imported && canImp && (
         <Button
           variant="ghost"
           size="sm"

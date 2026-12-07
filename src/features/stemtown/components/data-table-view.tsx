@@ -1,3 +1,4 @@
+import { useCan } from "@/features/stemtown/lib/access";
 import { ArrowDownUp, Columns3, Download, Filter, Search } from "lucide-react";
 import { useMemo, useState } from "react";
 
@@ -22,6 +23,7 @@ export function DataTableView<T>({
   fileName: string;
   pageSize?: number;
 }) {
+  const canDl = useCan("download");
   const [visible, setVisible] = useState<string[]>(columns.map((c) => c.key));
   const [showColPicker, setShowColPicker] = useState(false);
   const [showFilters, setShowFilters] = useState(true);
@@ -151,13 +153,15 @@ export function DataTableView<T>({
             </div>
           )}
         </div>
-        <button
-          type="button"
-          onClick={exportCsv}
-          className="inline-flex h-10 items-center gap-1.5 rounded-lg bg-primary px-3 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90"
-        >
-          <Download className="size-4" /> Xuất Excel/CSV
-        </button>
+        {canDl && (
+          <button
+            type="button"
+            onClick={exportCsv}
+            className="inline-flex h-10 items-center gap-1.5 rounded-lg bg-primary px-3 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90"
+          >
+            <Download className="size-4" /> Xuất Excel/CSV
+          </button>
+        )}
       </div>
 
       <div className="overflow-x-auto rounded-xl border border-border bg-card shadow-xs">

@@ -1,3 +1,4 @@
+import { useCan } from "@/features/stemtown/lib/access";
 import { ArrowUpToLine, Database, Download, FileSpreadsheet, Gauge, Percent, RotateCcw, Upload, Wallet } from "lucide-react";
 import { Fragment, useMemo, useRef, useState } from "react";
 import {
@@ -223,6 +224,8 @@ const vnd = (v: number | null | undefined) =>
 const warn = (r: number | null) => (r == null ? undefined : r > 0.1 ? "#E36511" : r > 0.05 ? "#C98A00" : r < -0.05 ? GOOD : undefined);
 
 export function CostStructurePage() {
+  const canDl = useCan("download");
+  const canImp = useCan("import");
   const [saved] = useState(loadSaved);
   const [data, setData] = useState<CostData>(saved ?? SAMPLE);
   const [imported, setImported] = useState(Boolean(saved));
@@ -817,16 +820,22 @@ export function CostStructurePage() {
             e.target.value = "";
           }}
         />
-        <Button variant="outline" size="sm" onClick={() => downloadCostTemplate()}>
-          <FileSpreadsheet className="size-4" /> Template Excel
-        </Button>
-        <Button size="sm" onClick={() => fileRef.current?.click()}>
-          <Upload className="size-4" /> Import Excel
-        </Button>
-        <Button variant="outline" size="sm" onClick={exportExcel}>
-          <Download className="size-4" /> Xuất Excel
-        </Button>
-        {imported && (
+        {canDl && (
+          <Button variant="outline" size="sm" onClick={() => downloadCostTemplate()}>
+            <FileSpreadsheet className="size-4" /> Template Excel
+          </Button>
+        )}
+        {canImp && (
+          <Button size="sm" onClick={() => fileRef.current?.click()}>
+            <Upload className="size-4" /> Import Excel
+          </Button>
+        )}
+        {canDl && (
+          <Button variant="outline" size="sm" onClick={exportExcel}>
+            <Download className="size-4" /> Xuất Excel
+          </Button>
+        )}
+        {imported && canImp && (
           <Button variant="ghost" size="sm" onClick={resetSample}>
             <RotateCcw className="size-4" /> Về dữ liệu mẫu
           </Button>

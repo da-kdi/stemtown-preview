@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { AlertTriangle, Building2, Check, ChevronDown, FilterX, LayoutGrid, Loader2, Maximize, Minimize, RefreshCw, RotateCcw, ShoppingBag, Wallet } from "lucide-react";
+import { AlertTriangle, Building2, Check, ChevronDown, FilterX, LayoutGrid, Loader2, Maximize, Minimize, RefreshCw, RotateCcw, ShieldCheck, ShoppingBag, Wallet } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 
 import { Button } from "@/components/ui/button";
@@ -11,6 +11,8 @@ import { OverviewPage } from "@/features/stemtown/views/overview";
 import { B2CPage } from "@/features/stemtown/views/b2c";
 import { B2BPage, type B2BSection } from "@/features/stemtown/views/b2b";
 import { CostStructurePage } from "@/features/stemtown/views/cost-structure";
+import { AdminPage } from "@/features/stemtown/views/admin";
+import { PermScope, accessActions, useAccess, type ResourceKey } from "@/features/stemtown/lib/access";
 
 type TabDef = {
   key: string;
@@ -40,6 +42,7 @@ const TABS: TabDef[] = [
     icon: Wallet,
     render: () => <CostStructurePage />,
   },
+  { key: "admin", label: "Quản trị", icon: ShieldCheck, render: () => <AdminPage /> },
 ];
 
 /**
@@ -98,8 +101,28 @@ export function StemtownDashboard() {
         return `${z(d.getHours())}:${z(d.getMinutes())} ${z(d.getDate())}/${z(d.getMonth() + 1)}`;
       })()
     : "—";
+  const { can, acting } = useAccess();
   const [active, setActive] = useState<string>("overview");
   const [sub, setSub] = useState<Record<string, string>>({ b2b: "acceptance" });
+  // Chỉ hiện tab / mục con mà tài khoản đang dùng có quyền Xem
+  const tabsVisible = TABS.map((t) => {
+    if (!t.items) return can(t.key, "view") ? t : null;
+    const items = t.items.filter((i) => can(`${t.key}.${i.key}`, "view"));
+    return items.length ? { ...t, items } : null;
+  }).filter((t): t is TabDef => t !== null);
+  const scopeOf = (k: string): ResourceKey => {
+    const t = TABS.find((x) => x.key === k);
+    return (t?.items ? `${k}.${sub[k] ?? t.items[0]!.key}` : k) as ResourceKey;
+  };
+  useEffect(() => {
+    // Đổi quyền / đổi "xem thử" làm tab hiện tại mất quyền → chuyển sang tab đầu tiên còn xem được
+    if (!tabsVisible.some((t) => t.key === active) && tabsVisible[0]) {
+      setActive(tabsVisible[0].key);
+      setVisited((v) => ({ ...v, [tabsVisible[0]!.key]: true }));
+    }
+    const b = tabsVisible.find((t) => t.key === "b2b");
+    if (b?.items && !b.items.some((i) => i.key === sub["b2b"])) setSub((v) => ({ ...v, b2b: b.items![0]!.key }));
+  });
   const [menu, setMenu] = useState<string | null>(null);
   const barRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -132,7 +155,7 @@ export function StemtownDashboard() {
         <div className="flex flex-wrap items-center gap-4">
           <h1 className="text-2xl font-bold">STEM TOWN</h1>
           {isSuccess && <div ref={barRef} className="inline-flex items-center gap-1 rounded-lg bg-muted p-1 text-muted-foreground">
-            {TABS.map((t) => {
+            {tabsVisible.map((t) => {
               const isActive = active === t.key;
               const cls = cn(
                 "inline-flex items-center gap-2 rounded-md px-3 py-1.5 text-sm font-medium transition-colors",
@@ -192,13 +215,26 @@ export function StemtownDashboard() {
         </div>
         {isSuccess && (
           <div className="ml-auto flex items-center gap-1.5">
-            <IconButton label="Làm mới dữ liệu" tip={`Làm mới dữ liệu · cập nhật lúc ${updatedAt}`} icon={RotateCcw} onClick={() => void refetch()} disabled={isFetching} spin={isFetching} />
-            <IconButton label="Đồng bộ ngay" icon={RefreshCw} onClick={() => void refetch()} disabled={isFetching} spin={isFetching} />
+            {can(scopeOf(active), "refresh") && (
+              <>
+                <IconButton label="Làm mới dữ liệu" tip={`Làm mới dữ liệu · cập nhật lúc ${updatedAt}`} icon={RotateCcw} onClick={() => void refetch()} disabled={isFetching} spin={isFetching} />
+                <IconButton label="Đồng bộ ngay" icon={RefreshCw} onClick={() => void refetch()} disabled={isFetching} spin={isFetching} />
+              </>
+            )}
             <IconButton label="Đặt lại tất cả" icon={FilterX} onClick={() => setResetKey((k) => k + 1)} />
             <IconButton label={present ? "Thoát trình chiếu" : "Trình chiếu (toàn màn hình)"} icon={present ? Minimize : Maximize} onClick={togglePresent} active={present} />
           </div>
         )}
       </div>
+
+      {acting && (
+        <div className="flex flex-wrap items-center gap-3 rounded-lg border border-[#E36511]/40 bg-[#E36511]/10 px-3 py-2 text-sm">
+          <span className="font-medium text-[#E36511]">Đang xem thử với quyền của {acting.name}</span>
+          <button type="button" onClick={() => accessActions.actAs(null)} className="rounded-md border border-border bg-card px-2.5 py-1 text-xs font-medium hover:bg-secondary">
+            Thoát xem thử
+          </button>
+        </div>
+      )}
 
       {isLoading && (
         <div className="flex items-center gap-3 rounded-xl border border-border bg-card p-6 text-sm text-muted-foreground">
@@ -228,7 +264,9 @@ export function StemtownDashboard() {
               visited[t.key] ? (
                 // key kèm dataUpdatedAt: refetch -> remount -> tính lại số mới ngay trên tab đang xem
                 <div key={`${t.key}-${dataUpdatedAt}-${resetKey}`} hidden={active !== t.key}>
-                  {t.render(sub[t.key] ?? "")}
+                  {tabsVisible.some((v) => v.key === t.key) && (
+                    <PermScope.Provider value={scopeOf(t.key)}>{t.render(sub[t.key] ?? "")}</PermScope.Provider>
+                  )}
                 </div>
               ) : null,
             )}

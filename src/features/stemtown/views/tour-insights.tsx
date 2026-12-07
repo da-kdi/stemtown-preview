@@ -1,3 +1,4 @@
+import { useAccess } from "@/features/stemtown/lib/access";
 import { createPortal } from "react-dom";
 import { useMemo, useState, type ReactNode } from "react";
 import { Bar, BarChart, CartesianGrid, Cell, LabelList, Line, LineChart, Pie, PieChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
@@ -878,6 +879,7 @@ function TourList({
   copied: string;
   setCopied: (s: string) => void;
 }) {
+  const canDl = useAccess().can("b2b.tours", "download");
   const T = useMemo(() => onlyTours(all).filter((t) => dimOk(t, f) && qOk(t, f.q)), [all, f]);
   const S = useMemo(() => {
     const st = (t: B2BTour) => statusOf(t, today, cfg);
@@ -940,9 +942,11 @@ function TourList({
       title="Danh sách tour"
       subtitle="Bấm tiêu đề cột để sắp xếp, bấm một dòng để mở ngày đó trên lịch."
       action={
-        <button type="button" onClick={copy} className="rounded-md border border-input px-2.5 py-1 text-xs font-semibold hover:bg-secondary">
-          {copied || "Sao chép bảng để dán vào Excel"}
-        </button>
+        canDl ? (
+          <button type="button" onClick={copy} className="rounded-md border border-input px-2.5 py-1 text-xs font-semibold hover:bg-secondary">
+            {copied || "Sao chép bảng để dán vào Excel"}
+          </button>
+        ) : undefined
       }
     >
       <div className="mb-3 flex flex-wrap gap-1.5">
