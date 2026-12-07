@@ -642,7 +642,7 @@ export function CostStructurePage() {
     });
     const f = pctMode ? (v: number) => pct(v) : ty;
     return (
-      <ResponsiveContainer width="100%" height={140}>
+      <ResponsiveContainer width="100%" height={280}>
         <ComposedChart data={data} margin={{ top: 20, right: 8, left: 0, bottom: 0 }}>
           <CartesianGrid strokeDasharray="3 3" stroke={CHART_COLORS.grid} vertical={false} />
           <XAxis dataKey="thang" {...axisProps} />
@@ -995,7 +995,7 @@ export function CostStructurePage() {
           </div>
         }
       >
-        <ResponsiveContainer width="100%" height={500}>
+        <ResponsiveContainer width="100%" height={360}>
           <ComposedChart
             data={chartA.rows}
             margin={{ top: 8, right: 8, left: 0, bottom: 0 }}
@@ -1056,7 +1056,7 @@ export function CostStructurePage() {
         isEmpty={bridgeData.length <= 2}
         action={<Seg value={bridgeMode} onChange={setBridgeMode} options={[{ k: "struct", l: "Theo khoản mục" }, { k: "behav", l: "Theo hành vi" }]} />}
       >
-        <ResponsiveContainer width="100%" height={340}>
+        <ResponsiveContainer width="100%" height={290}>
           <BarChart data={bridgeData} margin={{ top: 22, right: 8, left: 0, bottom: 8 }}>
             <CartesianGrid strokeDasharray="3 3" stroke={CHART_COLORS.grid} vertical={false} />
             <XAxis dataKey="ten" {...axisProps} interval={0} height={72} angle={-25} textAnchor="end" tickFormatter={(v: string) => (v.length > 18 ? `${v.slice(0, 18)}…` : v)} />
@@ -1092,7 +1092,7 @@ export function CostStructurePage() {
         code="CP-03"
         isEmpty={d.itemsList.length === 0}
       >
-        <ResponsiveContainer width="100%" height={500}>
+        <ResponsiveContainer width="100%" height={360}>
           <BarChart data={d.itemsList.slice(0, 6)} barGap={3} barCategoryGap="14%" margin={{ top: 20, right: 8, left: 0, bottom: 0 }}>
             <CartesianGrid strokeDasharray="3 3" stroke={CHART_COLORS.grid} vertical={false} />
             <XAxis
