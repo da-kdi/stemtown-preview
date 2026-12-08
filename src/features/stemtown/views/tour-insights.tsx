@@ -280,7 +280,6 @@ export function TourInsights({ model, onGoCalendar, onPickDay, listHost, dayFocu
   const [gr, setGr] = useState<Gran>("m");
   const [top, setTop] = useState<10 | 20>(10);
   const [hg, setHg] = useState<CoopGran>("y");
-  const [hn, setHn] = useState<20 | 0>(20);
   const [tab, setTab] = useState<ListTab>("up");
   const [sort, setSort] = useState<{ k: string; d: 1 | -1 } | null>(null);
   const [page, setPage] = useState(0);
@@ -507,9 +506,8 @@ export function TourInsights({ model, onGoCalendar, onPickDay, listHost, dayFocu
             <div className="space-y-2 p-3">
               <div className="flex flex-wrap gap-2">
                 <Seg value={hg} onChange={setHg} options={[{ k: "y", l: "Năm" }, { k: "q", l: "Quý" }, { k: "m", l: "Tháng" }]} />
-                <Seg value={String(hn) as "20" | "0"} onChange={(v) => setHn(+v as 20 | 0)} options={[{ k: "20", l: "20 trường" }, { k: "0", l: "Tất cả" }]} />
               </div>
-              <CoopHeat rows={T.filter((t) => inP(t, P) && dimOk(t, { ...f, school: "" }))} gr={hg} n={hn} selected={f.school} onPick={(v) => setFilter("school", v)} />
+              <CoopHeat rows={T.filter((t) => inP(t, P) && dimOk(t, { ...f, school: "" }))} gr={hg} n={10} selected={f.school} onPick={(v) => setFilter("school", v)} />
             </div>
           </details>
         </Panel>
