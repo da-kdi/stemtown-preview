@@ -1056,7 +1056,7 @@ export function CostStructurePage() {
         isEmpty={bridgeData.length <= 2}
         action={<Seg value={bridgeMode} onChange={setBridgeMode} options={[{ k: "struct", l: "Theo khoản mục" }, { k: "behav", l: "Theo hành vi" }]} />}
       >
-        <ResponsiveContainer width="100%" height={290}>
+        <ResponsiveContainer width="100%" height={260}>
           <BarChart data={bridgeData} margin={{ top: 22, right: 8, left: 0, bottom: 8 }}>
             <CartesianGrid strokeDasharray="3 3" stroke={CHART_COLORS.grid} vertical={false} />
             <XAxis dataKey="ten" {...axisProps} interval={0} height={72} angle={-25} textAnchor="end" tickFormatter={(v: string) => (v.length > 18 ? `${v.slice(0, 18)}…` : v)} />
@@ -1143,12 +1143,12 @@ export function CostStructurePage() {
           </BarChart>
         </ResponsiveContainer>
       </Panel>
-      <Panel className="flex-1" title="Chi phí theo nhóm" code="CP-08" isEmpty={d.theoNhom.length === 0}>
-        <div className="flex flex-wrap items-center gap-3">
-          <div className="relative h-[200px] w-[200px] shrink-0">
+      <Panel className="flex flex-1 flex-col" title="Chi phí theo nhóm" code="CP-08" isEmpty={d.theoNhom.length === 0}>
+        <div className="my-auto flex flex-wrap items-center gap-4">
+          <div className="relative h-[210px] w-[210px] shrink-0">
             <ResponsiveContainer width="100%" height="100%">
               <PieChart>
-                <Pie data={d.theoNhom.filter((x) => x.tt > 0)} dataKey="tt" nameKey="ten" innerRadius={48} outerRadius={78} paddingAngle={1} stroke="none" isAnimationActive={false} cursor="pointer" onClick={(e: { ten?: string }) => e?.ten && toggleNhom(e.ten)}>
+                <Pie data={d.theoNhom.filter((x) => x.tt > 0)} dataKey="tt" nameKey="ten" innerRadius={52} outerRadius={84} paddingAngle={1} stroke="none" isAnimationActive={false} cursor="pointer" onClick={(e: { ten?: string }) => e?.ten && toggleNhom(e.ten)}>
                   {d.theoNhom.filter((x) => x.tt > 0).map((x) => (
                     <Cell key={x.ten} fill={col(x.ten)} fillOpacity={nhom && nhom !== x.ten ? 0.3 : 1} />
                   ))}
@@ -1170,7 +1170,7 @@ export function CostStructurePage() {
               <b className="text-sm">{ty(sum(d.theoNhom.map((x) => x.tt)))}</b>
             </div>
           </div>
-          <div className="flex min-w-40 flex-1 flex-col gap-0.5 text-[11px]">
+          <div className="flex min-w-40 flex-1 flex-col gap-1 text-xs">
             {d.theoNhom.filter((x) => x.tt > 0).map((x) => {
               const tot = sum(d.theoNhom.map((y) => y.tt));
               return (
