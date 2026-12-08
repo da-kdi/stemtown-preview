@@ -118,7 +118,7 @@ function HBars({
           type="button"
           title={it.tip}
           onClick={() => onPick?.(it.key)}
-          className={cn("grid grid-cols-[minmax(0,38%)_minmax(0,1fr)_auto] items-center gap-2 rounded px-1 py-0.5 text-left text-xs hover:bg-secondary", selected === it.key && "bg-secondary")}
+          className={cn("grid grid-cols-[minmax(0,38%)_minmax(0,1fr)_auto] items-center gap-2 rounded px-1 py-1 text-left text-xs hover:bg-secondary", selected === it.key && "bg-secondary")}
         >
           <span className="truncate">{it.label}</span>
           <span className="relative h-4">
@@ -355,7 +355,7 @@ export function TourInsights({ model, onGoCalendar, onPickDay, listHost, dayFocu
   }, [today, all]);
 
   return (
-    <div className="grid min-w-0 gap-4 [&>*]:min-w-0">
+    <div className="grid min-w-0 gap-2.5 [&>*]:min-w-0">
       {age > RULES.freshness.staleAfterDays && (
         <p className="text-xs">
           <span className="rounded px-1.5 py-0.5 font-semibold text-white" style={{ background: C_WARN }}>
@@ -456,7 +456,7 @@ export function TourInsights({ model, onGoCalendar, onPickDay, listHost, dayFocu
       </div>
 
       {/* Hàng 1: xu hướng + HĐ vs nghiệm thu */}
-      <div className="grid items-stretch gap-4 xl:grid-cols-2 [&>*]:min-w-0">
+      <div className="grid items-stretch gap-2.5 xl:grid-cols-2 [&>*]:min-w-0">
         <Panel title={`Xu hướng theo ${{ d: "ngày", w: "tuần", m: "tháng", q: "quý" }[gr]}`} code="CH-B2B-01" className="flex h-full flex-col">
           <div className="mb-2 flex flex-wrap items-center gap-2">
             <Seg value={met} onChange={setMet} options={[{ k: "dt", l: "Doanh thu" }, { k: "hs", l: "Học sinh" }, { k: "ut", l: "Lấp đầy" }]} />
@@ -476,16 +476,16 @@ export function TourInsights({ model, onGoCalendar, onPickDay, listHost, dayFocu
       </div>
 
       {/* Hàng 2: cơ cấu */}
-      <div className="grid items-stretch gap-4 xl:grid-cols-3 [&>*]:min-w-0">
+      <div className="grid items-stretch gap-2.5 xl:grid-cols-3 [&>*]:min-w-0">
         <LevelPanels rows={rows} f={f} onPick={(v) => setFilter("level", v)} />
         <SegPanel rows={rows} f={f} segM={segM} setSegM={setSegM} onPick={(v) => setFilter("seg", v)} />
       </div>
 
       {/* Hàng 3: Top trường + Số lần hợp tác */}
-      <div className="grid items-stretch gap-4 xl:grid-cols-2 [&>*]:min-w-0">
+      <div className="grid items-stretch gap-2.5 xl:grid-cols-2 [&>*]:min-w-0">
         {/* Cột trái cao bằng cột phải (heatmap); bảng Theo Sale trượt dọc trong khung riêng */}
         <div className="relative min-h-[460px] min-w-0">
-        <div className="flex flex-col gap-4 xl:absolute xl:inset-0">
+        <div className="flex flex-col gap-2.5 xl:absolute xl:inset-0">
         <Panel
           title="Trường / đơn vị có doanh thu dự kiến cao nhất"
           code="CH-B2B-04"
@@ -657,7 +657,7 @@ function TrendChart({ range, all, T, f, fy, gr, met, cap, cfg, today, focus, onP
         ))}
         <span className="text-muted-foreground">{met === "ut" ? "Không lọc theo Sale / cấp học vì sức chứa dùng chung." : `Nghiệm thu chỉ có từ ${dmy(cfg.track)}`}</span>
       </div>
-      <div className="h-[260px]">
+      <div className="h-[340px]">
         <ResponsiveContainer width="100%" height="100%">
           <LineChart data={data} margin={{ top: 20, right: 16, left: 0, bottom: 0 }} style={{ cursor: "pointer" }} onClick={(e) => { const p = (e as { activePayload?: { payload: { a: string; b: string; l: string } }[] } | null)?.activePayload?.[0]?.payload; if (p) onPick({ a: p.a, b: p.b, l: p.l }); }}>
             <CartesianGrid vertical={false} stroke="var(--border)" />
@@ -705,7 +705,7 @@ function CvaChart({ rows, fy, gr, range, today, cfg, focus, onPick }: { rows: B2
   if (!c.pts.some((x) => x.hc > 0)) return <p className="flex h-64 items-center justify-center text-sm text-muted-foreground">Chưa có tour nào trong khoảng thời gian này.</p>;
   return (
     <div>
-      <div className="h-[280px]">
+      <div className="h-[340px]">
         <ResponsiveContainer width="100%" height="100%">
           <BarChart data={c.pts} margin={{ top: 18, right: 8, left: 0, bottom: 0 }} barGap={gr === "d" ? 0 : 3} barCategoryGap="14%" style={{ cursor: "pointer" }} onClick={(e) => { const l = (e as { activeLabel?: string } | null)?.activeLabel; const b = bk.find((x) => x.l === l); if (b) onPick({ a: b.a, b: b.b, l: b.l }); }}>
             <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="var(--border)" />
@@ -753,7 +753,7 @@ function LevelPanels({ rows, f, onPick }: { rows: B2BTour[]; f: Filters; onPick:
     <>
       <Panel title="Doanh thu dự kiến theo cấp học" code="CH-B2B-02" isEmpty={empty} className="flex h-full flex-col">
         <div className="flex flex-1 flex-wrap items-center gap-3">
-          <div className="relative h-[112px] w-[112px] shrink-0">
+          <div className="relative h-[150px] w-[150px] shrink-0">
             <ResponsiveContainer width="100%" height="100%">
               <PieChart>
                 <Pie data={list.filter((x) => x.dk > 0)} dataKey="dk" nameKey="l" innerRadius={32} outerRadius={54} paddingAngle={1} stroke="none" isAnimationActive={false} onClick={(d: { l?: string }) => d?.l && onPick(d.l)} cursor="pointer">
