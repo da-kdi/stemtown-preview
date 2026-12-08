@@ -141,7 +141,7 @@ export function StemtownDashboard() {
   };
 
   return (
-    <div className="stemtown-scope space-y-5">
+    <div className="stemtown-scope space-y-3">
       {present && (
         <button
           type="button"

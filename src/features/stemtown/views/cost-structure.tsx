@@ -864,7 +864,7 @@ export function CostStructurePage() {
       )}
 
       {/* KPI */}
-      <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
+      <div className="grid gap-2.5 md:grid-cols-2 xl:grid-cols-4">
         <KpiCard
           subSide
           stack
@@ -982,8 +982,8 @@ export function CostStructurePage() {
           </button>
         )}
       </div>
-      <div className="grid gap-4 xl:grid-cols-[1.35fr_1fr] [&>*]:min-w-0">
-      <div className="flex min-w-0 flex-col gap-4">
+      <div className="grid gap-2.5 xl:grid-cols-[1.35fr_1fr] [&>*]:min-w-0">
+      <div className="flex min-w-0 flex-col gap-2.5">
       <Panel
         className="flex flex-col"
         title="Chi phí theo tháng và lũy kế"
@@ -1085,7 +1085,7 @@ export function CostStructurePage() {
         </ResponsiveContainer>
       </Panel>
       </div>
-      <div className="flex min-w-0 flex-col gap-4">
+      <div className="flex min-w-0 flex-col gap-2.5">
       <Panel
         title={`Cơ cấu chi phí, cấp ${d.lvl}`}
         code="CP-03"
@@ -1143,7 +1143,7 @@ export function CostStructurePage() {
         </ResponsiveContainer>
       </Panel>
       <Panel className="flex flex-1 flex-col" title="Chi phí theo nhóm" code="CP-08" isEmpty={d.theoNhom.length === 0}>
-        <div className="my-auto flex flex-wrap items-center gap-4">
+        <div className="my-auto flex flex-wrap items-center gap-2.5">
           <div className="relative h-[210px] w-[210px] shrink-0">
             <ResponsiveContainer width="100%" height="100%">
               <PieChart>
@@ -1189,8 +1189,8 @@ export function CostStructurePage() {
       {/* ===== 2. Chênh lệch và cơ cấu theo cấp (cùng một trạng thái khoan sâu) ===== */}
 
       {/* ===== 3. Biến phí / Định phí ===== */}
-      <div className="grid gap-4 xl:grid-cols-2 [&>*]:min-w-0">
-      <div className="grid gap-4 md:grid-cols-2 xl:col-span-2 xl:grid-cols-[1.35fr_1fr] [&>*]:min-w-0">
+      <div className="grid gap-2.5 xl:grid-cols-2 [&>*]:min-w-0">
+      <div className="grid gap-2.5 md:grid-cols-2 xl:col-span-2 xl:grid-cols-[1.35fr_1fr] [&>*]:min-w-0">
       <Panel
         title="Biến phí: thực tế so với KH linh hoạt"
         code="CP-04a"
@@ -1254,7 +1254,7 @@ export function CostStructurePage() {
       </div>
 
       {/* ===== 4. Bảng: dự phóng / theo tháng, và khoản mục cần lưu ý ===== */}
-      <div className="grid gap-4 xl:grid-cols-2">
+      <div className="grid gap-2.5 xl:grid-cols-2">
         <Panel
           title={tableA === "proj" ? "Dự phóng cả năm theo run-rate" : "Bảng theo tháng"}
           code="CP-06"

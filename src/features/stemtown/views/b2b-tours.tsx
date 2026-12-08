@@ -392,7 +392,7 @@ const TIME_CFG: Record<TimeMetric, { label: string; color: string; fmt: (v: numb
 const REC_ORDER: RecStatus[] = ["Chưa đi", "Chưa nghiệm thu", "Đã nghiệm thu"];
 
 type OvSel = { month?: string; weekday?: number; dimKey?: DimMetric; dimVal?: string; rec?: RecStatus; timeBucket?: string; cust?: NodeSel; unit?: NodeSel };
-const CHART_H = 250;
+const CHART_H = 300;
 const WEEKDAY_FULL = ["Thứ 2", "Thứ 3", "Thứ 4", "Thứ 5", "Thứ 6", "Thứ 7", "Chủ nhật"];
 const mmYYYY = (m: string) => `${m.slice(5, 7)}-${m.slice(0, 4)}`;
 const TIME_UNITS: { key: TimeUnit; label: string }[] = [
@@ -645,7 +645,7 @@ function TourOverview({ items, today, onDrill, beforeDetail }: { items: TourItem
   );
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-2.5">
       <TourRangeFilter
         range={range}
         setRange={setRange}
@@ -714,7 +714,7 @@ function TourOverview({ items, today, onDrill, beforeDetail }: { items: TourItem
       </div>
 
       {/* Hàng 1: Xu hướng theo thời gian (toggle 3 chỉ số) + Số tour theo Sales (trạng thái nghiệm thu xem ở cột cuối Sankey) */}
-      <div className="grid gap-4 xl:grid-cols-2">
+      <div className="grid gap-2.5 xl:grid-cols-2">
         <Panel title={`${TIME_CFG[timeMetric].label} theo thời gian`} code="CH-TOUR-O1" isEmpty={timeData.every((r) => r[timeMetric] === 0)}>
           <div className="mb-2 inline-flex items-center gap-1 rounded-lg border border-border bg-card p-1">
             {(Object.keys(TIME_CFG) as TimeMetric[]).map((k) => (
@@ -1162,7 +1162,7 @@ function TourSchedule({
   const span = a1 - a0;
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-2.5">
       <TourRangeFilter
         range={range}
         setRange={setRange}
@@ -1314,7 +1314,7 @@ function TourSchedule({
           </div>
         </div>
 
-        <div className="grid items-start gap-4 lg:grid-cols-[236px_minmax(0,1fr)]">
+        <div className="grid items-start gap-2.5 lg:grid-cols-[236px_minmax(0,1fr)]">
           {/* ---------------- Cột trái: tháng nhỏ + chú thích ---------------- */}
           <aside className="space-y-3 lg:border-r lg:border-border lg:pr-4">
             <div>
@@ -1437,7 +1437,7 @@ function TourSchedule({
             )}
 
             {view === "year" && (
-              <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+              <div className="grid gap-2.5 sm:grid-cols-2 xl:grid-cols-3">
                 {Array.from({ length: 12 }, (_, k) => `${cursorMonth.slice(0, 4)}-${String(k + 1).padStart(2, "0")}`).map((m) => {
                   const ms = dated.filter((r) => r.month === m && r.kind === "tour");
                   return (

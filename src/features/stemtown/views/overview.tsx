@@ -341,7 +341,7 @@ export function OverviewPage() {
       />
 
 
-      <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,2.2fr)]">
+      <div className="grid gap-2.5 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,2.2fr)]">
         <KpiCard
           label="Tổng doanh thu"
           numeric={data.total}
@@ -392,7 +392,7 @@ export function OverviewPage() {
         </Panel>
       </div>
 
-      <div className="grid items-stretch gap-4 xl:grid-cols-[minmax(0,1.6fr)_minmax(0,1.15fr)_minmax(0,0.8fr)] [&>*]:min-w-0">
+      <div className="grid items-stretch gap-2.5 xl:grid-cols-[minmax(0,1.6fr)_minmax(0,1.15fr)_minmax(0,0.8fr)] [&>*]:min-w-0">
         <Panel
           className="h-full"
           title="Doanh thu theo thời gian"
@@ -560,7 +560,7 @@ export function OverviewPage() {
           </ResponsiveContainer>
         </Panel>
 
-        <div className="flex min-w-0 flex-col gap-4">
+        <div className="flex min-w-0 flex-col gap-2.5">
         <Panel
           className="flex flex-1 flex-col"
           title="Phân loại doanh thu"

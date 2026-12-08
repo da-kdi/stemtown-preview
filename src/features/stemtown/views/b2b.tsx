@@ -528,7 +528,7 @@ export function B2BPage({ section = "acceptance" }: { section?: B2BSection } = {
         onClearCrossFilter={clearAll}
       />
 
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-[repeat(3,minmax(0,1fr))_minmax(0,1.6fr)]">
+      <div className="grid gap-2.5 sm:grid-cols-2 xl:grid-cols-[repeat(3,minmax(0,1fr))_minmax(0,1.6fr)]">
         <KpiCard
           label="Doanh thu & Công nợ"
           numeric={data.revenue}
@@ -637,7 +637,7 @@ export function B2BPage({ section = "acceptance" }: { section?: B2BSection } = {
         </Panel>
       </div>
 
-      <div className="grid gap-4 xl:grid-cols-2">
+      <div className="grid gap-2.5 xl:grid-cols-2">
         <Panel
           title="Doanh thu B2B theo thời gian"
           subtitle={"\n"}
@@ -800,7 +800,7 @@ export function B2BPage({ section = "acceptance" }: { section?: B2BSection } = {
         </ResponsiveContainer>
       </Panel>
 
-      <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-5">
+      <div className="grid gap-2.5 md:grid-cols-2 xl:grid-cols-5">
         <Panel title="Doanh thu theo khu vực" code="CH-B2B-04" isEmpty={data.byBranch.length === 0}>
           <ResponsiveContainer width="100%" height={220}>
             <PieChart>

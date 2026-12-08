@@ -204,7 +204,7 @@ function BreakdownTimelineChart({
           </button>
         ))}
       </div>
-      <ResponsiveContainer width="100%" height={300}>
+      <ResponsiveContainer width="100%" height={340}>
         <ComposedChart
           data={series}
           margin={{ top: 16, right: 8, left: 0, bottom: 0 }}
@@ -275,7 +275,7 @@ function TopCustomersChart({
           </button>
         ))}
       </div>
-      <ResponsiveContainer width="100%" height={290}>
+      <ResponsiveContainer width="100%" height={330}>
         <BarChart data={top10} layout="vertical" margin={{ top: 8, right: 60, left: 8, bottom: 0 }}>
           <CartesianGrid strokeDasharray="3 3" stroke={CHART_COLORS.grid} horizontal={false} />
           <XAxis type="number" {...axisProps} tickFormatter={metric === "value" ? shortLabel : (v: number) => formatNumber(v)} />
@@ -386,7 +386,7 @@ function StaffRevenueQtyChart({ staffChart, sel, toggle }: { staffChart: Record<
           </button>
         ))}
       </div>
-      <ResponsiveContainer width="100%" height={300}>
+      <ResponsiveContainer width="100%" height={340}>
         <ComposedChart data={staffChart} margin={{ top: 16, right: 8, left: 0, bottom: 16 }}>
           <CartesianGrid strokeDasharray="3 3" stroke={CHART_COLORS.grid} vertical={false} />
           <XAxis dataKey="name" {...axisProps} height={38} tick={XCategoryTick} interval={0} />
@@ -1057,8 +1057,8 @@ export function B2CPage() {
       />
 
 
-      <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)_minmax(0,2fr)]">
-        <div className="flex flex-col gap-4">
+      <div className="grid gap-2.5 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)_minmax(0,2fr)]">
+        <div className="flex flex-col gap-2.5">
           <KpiCard
             label="Doanh thu B2C"
             numeric={data.revenue}
@@ -1117,7 +1117,7 @@ export function B2CPage() {
         </Panel>
       </div>
 
-      <div className="grid gap-4 xl:grid-cols-2">
+      <div className="grid gap-2.5 xl:grid-cols-2">
         <BreakdownTimelineChart
           title="Doanh thu B2C theo thời gian"
           subtitle="Cột chồng theo nhóm sản phẩm, đường là tổng"
@@ -1223,9 +1223,9 @@ export function B2CPage() {
         </div>
       </Panel>
 
-      <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
+      <div className="grid gap-2.5 md:grid-cols-2 xl:grid-cols-4">
         <Panel title="Doanh thu theo nguồn đơn hàng" code="CH-B2C-06" headerClassName="min-h-[64px]" isEmpty={data.bySource.length === 0}>
-          <ResponsiveContainer width="100%" height={230}>
+          <ResponsiveContainer width="100%" height={270}>
             <PieChart>
               <Pie
                 data={data.bySource}
@@ -1273,7 +1273,7 @@ export function B2CPage() {
           headerClassName="min-h-[64px]"
           isEmpty={data.purchaseFreqTotal === 0}
         >
-          <ResponsiveContainer width="100%" height={230}>
+          <ResponsiveContainer width="100%" height={270}>
             <PieChart>
               <Pie
                 data={data.purchaseFreq}
@@ -1360,7 +1360,7 @@ export function B2CPage() {
 
       <SectionHeader title="Phân tích bổ sung" subtitle="Nhân viên phụ trách, cơ cấu khách theo đơn hàng và khuyến mãi" />
 
-      <div className="grid gap-4 xl:grid-cols-2">
+      <div className="grid gap-2.5 xl:grid-cols-2">
         <Panel
           title="Doanh thu & Số lượng theo Nhân viên phụ trách"
           subtitle="Cột = Doanh thu, đường = Số lượng (SP/Đơn hàng theo toggle). Top 5 + Nhân viên khác."
@@ -1376,7 +1376,7 @@ export function B2CPage() {
           code="CH-B2C-17"
           isEmpty={data.orders === 0}
         >
-          <ResponsiveContainer width="100%" height={280}>
+          <ResponsiveContainer width="100%" height={320}>
             <PieChart>
               <Pie
                 data={data.customerCompositionOuter}
@@ -1441,7 +1441,7 @@ export function B2CPage() {
         subtitle="Hiệu quả từng chương trình khuyến mãi (cột MaKhuyenMai): chi phí bỏ ra và doanh thu mang về"
         icon={<BadgePercent className="size-4" />}
       />
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid gap-2.5 sm:grid-cols-2 xl:grid-cols-4">
         <KpiCard
           label="Số CTKM / Mã KM"
           numeric={data.promoRunning}
@@ -1477,14 +1477,14 @@ export function B2CPage() {
         />
       </div>
 
-      <div className="grid gap-4 xl:grid-cols-2">
+      <div className="grid gap-2.5 xl:grid-cols-2">
         <Panel
           title="Doanh thu trước / sau KM & Chi phí KM theo thời gian"
           subtitle="Miền chồng: DT sau KM (đáy) + Chi phí KM (trên) = DT trước KM (mép trên, đúng logic bù trừ)"
           code="CH-B2C-15-AREA"
           isEmpty={data.promoAreaTimeline.every((r) => Number(r["DT trước KM"] ?? 0) === 0)}
         >
-          <ResponsiveContainer width="100%" height={280}>
+          <ResponsiveContainer width="100%" height={320}>
             <ComposedChart
               data={data.promoAreaTimeline}
               margin={{ top: 16, right: 8, left: 0, bottom: 0 }}
@@ -1522,7 +1522,7 @@ export function B2CPage() {
           code="CH-B2C-15"
           isEmpty={data.revenue === 0}
         >
-          <ResponsiveContainer width="100%" height={280}>
+          <ResponsiveContainer width="100%" height={320}>
             <PieChart>
               <Pie
                 data={[
@@ -1668,7 +1668,7 @@ function SimpleBar({
   targetFormat?: (n: number) => string;
 }) {
   return (
-    <ResponsiveContainer width="100%" height={280}>
+    <ResponsiveContainer width="100%" height={320}>
       <BarChart data={rows} layout="vertical" margin={{ top: 8, right: 56, left: 8, bottom: 0 }}>
         <CartesianGrid strokeDasharray="3 3" stroke={CHART_COLORS.grid} horizontal={false} />
         <XAxis
@@ -1772,7 +1772,7 @@ function CustomerTimelineChart({
   const unit = mode === "revenue" ? "đ" : "khách";
   return (
     <>
-    <ResponsiveContainer width="100%" height={230}>
+    <ResponsiveContainer width="100%" height={270}>
       <ComposedChart data={series} margin={{ top: 16, right: 8, left: 0, bottom: 0 }}>
         <CartesianGrid strokeDasharray="3 3" stroke={CHART_COLORS.grid} vertical={false} />
         <XAxis dataKey="name" {...axisProps} />
