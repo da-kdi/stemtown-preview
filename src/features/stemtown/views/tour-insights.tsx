@@ -455,17 +455,23 @@ export function TourInsights({ model, onGoCalendar, onPickDay, listHost, dayFocu
 
       {/* Hàng 1: xu hướng + HĐ vs nghiệm thu */}
       <div className="grid items-stretch gap-2.5 xl:grid-cols-2 [&>*]:min-w-0">
-        <Panel title={`Xu hướng theo ${{ d: "ngày", w: "tuần", m: "tháng", q: "quý" }[gr]}`} code="CH-B2B-01" className="flex h-full flex-col">
-          <div className="mb-2 flex flex-wrap items-center gap-2">
-            <Seg value={met} onChange={setMet} options={[{ k: "dt", l: "Doanh thu" }, { k: "hs", l: "Học sinh" }, { k: "ut", l: "Lấp đầy" }]} />
-            <select hidden={!searching && customSel !== null} className="h-7 rounded-md border border-input bg-card px-1.5 text-xs" value={fyV} onChange={(e) => setFy(+e.target.value)}>
-              {fys.map((y) => (
-                <option key={y} value={y}>
-                  NTC {String(y).slice(2)}-{String(y + 1).slice(2)}
-                </option>
-              ))}
-            </select>
-          </div>
+        <Panel
+          title={`Xu hướng theo ${{ d: "ngày", w: "tuần", m: "tháng", q: "quý" }[gr]}`}
+          code="CH-B2B-01"
+          className="flex h-full flex-col"
+          action={
+            <div className="flex flex-wrap items-center gap-2">
+              <Seg value={met} onChange={setMet} options={[{ k: "dt", l: "Doanh thu" }, { k: "hs", l: "Học sinh" }, { k: "ut", l: "Lấp đầy" }]} />
+              <select hidden={!searching && customSel !== null} className="h-7 rounded-md border border-input bg-card px-1.5 text-xs" value={fyV} onChange={(e) => setFy(+e.target.value)}>
+                {fys.map((y) => (
+                  <option key={y} value={y}>
+                    NTC {String(y).slice(2)}-{String(y + 1).slice(2)}
+                  </option>
+                ))}
+              </select>
+            </div>
+          }
+        >
           <TrendChart range={!searching && customSel ? P0 : null} all={all} T={T} f={f} fy={fyV} gr={gr} met={met} cap={cap} cfg={cfg} today={today} focus={dayFocus ? [dayFocus, dayFocus] : chartFocus ? [chartFocus.a, chartFocus.b] : null} onPick={pickBucket} />
         </Panel>
         <Panel title="Học sinh theo hợp đồng và theo nghiệm thu" code="CH-B2B-06" className="flex h-full flex-col">
