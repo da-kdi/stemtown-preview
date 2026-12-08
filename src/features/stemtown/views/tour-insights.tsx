@@ -37,6 +37,7 @@ import {
   trend,
   fyOf,
   type B2BTour,
+  type Status,
   type CapMap,
   type Cfg,
   type CoopGran,
@@ -130,6 +131,85 @@ function HBars({
   );
 }
 
+const ST_LABEL: Record<Status, string> = { nodate: "Chưa chốt ngày", up: "Sắp tới", nt: "Đã nghiệm thu", chont: "Chờ nghiệm thu", old: "Đã đi (trước kỳ theo dõi)" };
+
+/** Hồ sơ một trường: gom số tour, HS, doanh thu, Sale phụ trách và danh sách tour vào một khối dễ đọc. */
+function SchoolProfile({ rows, k, today, cfg, detail, onToggle, onBack }: { rows: B2BTour[]; k: Kpi; today: string; cfg: Cfg; detail: boolean; onToggle: () => void; onBack: () => void }) {
+  const tours = [...rows].filter((t) => t.kind === "tour").sort((a, b) => (a.date ?? "9999").localeCompare(b.date ?? "9999"));
+  const name = tours[0]?.ten ?? "";
+  const levels = [...new Set(tours.map((t) => t.lv).filter(Boolean))].join(", ");
+  const sales = [...new Set(tours.map((t) => t.sale).filter(Boolean))].join(", ");
+  const kv = [...new Set(tours.map((t) => t.kv).filter(Boolean))].join(", ");
+  const cnt = (st: Status) => tours.filter((t) => statusOf(t, today, cfg) === st).length;
+  const next = tours.find((t) => t.date && t.date >= today);
+  const last = [...tours].reverse().find((t) => t.date && t.date < today);
+  const tile = (label: string, value: ReactNode, sub?: ReactNode) => (
+    <div className="rounded-lg border border-border bg-card px-3 py-2.5">
+      <div className="text-xs font-medium text-muted-foreground">{label}</div>
+      <div className="mt-0.5 text-xl font-bold tabular-nums text-primary">{value}</div>
+      {sub && <div className="mt-0.5 text-[11px] text-muted-foreground">{sub}</div>}
+    </div>
+  );
+  return (
+    <section className="rounded-xl border border-primary/40 bg-card p-4 shadow-xs">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="min-w-0">
+          <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">Hồ sơ trường</p>
+          <h2 className="truncate text-lg font-bold text-[var(--brand-dark)]" title={name}>{name}</h2>
+          <p className="mt-0.5 flex flex-wrap gap-x-4 gap-y-0.5 text-xs text-muted-foreground">
+            {levels && <span>Cấp học: <b className="text-foreground">{levels}</b></span>}
+            {sales && <span>Sale phụ trách: <b className="text-foreground">{sales}</b></span>}
+            {kv && <span>Khu vực: <b className="text-foreground">{kv}</b></span>}
+          </p>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <button type="button" onClick={onToggle} className="rounded-md border border-input px-2.5 py-1 text-xs font-semibold hover:bg-secondary">
+            {detail ? "Ẩn thống kê chi tiết ▴" : "Xem thống kê chi tiết ▾"}
+          </button>
+          <button type="button" onClick={onBack} className="rounded-md bg-primary px-2.5 py-1 text-xs font-semibold text-primary-foreground hover:bg-primary/90">
+            Xem tất cả trường
+          </button>
+        </div>
+      </div>
+      <div className="mt-3 grid grid-cols-2 gap-2 md:grid-cols-3 xl:grid-cols-6">
+        {tile("Số tour", k.n, [cnt("nt") && `${cnt("nt")} đã nghiệm thu`, cnt("up") && `${cnt("up")} sắp tới`, cnt("chont") && `${cnt("chont")} chờ nghiệm thu`, cnt("nodate") && `${cnt("nodate")} chưa chốt ngày`].filter(Boolean).join(" · ") || undefined)}
+        {tile("HS theo hợp đồng", <>{formatNumber(k.hs)} <span className="text-xs font-medium text-muted-foreground">HS</span></>, k.ttHs ? `Nghiệm thu ${formatNumber(k.tt)}/${formatNumber(k.ttHs)}` : "Chưa có điểm danh")}
+        {tile("Doanh thu dự kiến", money(k.dk))}
+        {tile("Doanh thu nghiệm thu", k.ntN ? money(k.nt) : "—", k.ntN ? `${k.ntN} tour · dự kiến ${money(k.ntDk)}` : "Chưa có tour nghiệm thu")}
+        {tile("Tour gần nhất", last?.date ? dmy(last.date) : "—", last ? ST_LABEL[statusOf(last, today, cfg)] : undefined)}
+        {tile("Tour sắp tới", next?.date ? dmy(next.date) : "—", next ? `${next.gio || ""} · ${formatNumber(next.hs)} HS`.replace(/^ · /, "") : undefined)}
+      </div>
+      <div className="mt-3 overflow-x-auto rounded-lg border border-border/60">
+        <table className="w-full min-w-[760px] text-xs">
+          <thead>
+            <tr className="bg-secondary text-left text-muted-foreground">
+              {["Ngày", "Khung giờ", "Khối / cấp", "HS HĐ", "HS nghiệm thu", "Giá vé", "DT dự kiến", "DT nghiệm thu", "Sale", "Tiến độ", "Trạng thái"].map((h, i) => (
+                <th key={h} className={cn("px-2 py-1.5 font-semibold", i >= 3 && i <= 7 && "text-right")}>{h}</th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {tours.map((t, i) => (
+              <tr key={i} className="border-t border-border/60">
+                <td className="whitespace-nowrap px-2 py-1.5 font-semibold">{t.date ? dmy(t.date) : t.ngayTxt || "—"}</td>
+                <td className="whitespace-nowrap px-2 py-1.5">{t.gio || "—"}</td>
+                <td className="px-2 py-1.5">{[t.khoi, t.lv].filter(Boolean).join(" · ") || "—"}</td>
+                <td className="px-2 py-1.5 text-right tabular-nums">{formatNumber(t.hs)}</td>
+                <td className="px-2 py-1.5 text-right tabular-nums">{t.tt != null ? formatNumber(t.tt) : "—"}</td>
+                <td className="px-2 py-1.5 text-right tabular-nums">{t.free ? "Miễn phí" : t.gia != null ? formatNumber(t.gia) : "—"}</td>
+                <td className="px-2 py-1.5 text-right tabular-nums">{t.dtdk != null ? money(t.dtdk) : "—"}</td>
+                <td className="px-2 py-1.5 text-right tabular-nums">{t.dtnt != null && t.tt != null ? money(t.dtnt) : "—"}</td>
+                <td className="whitespace-nowrap px-2 py-1.5">{t.sale || "—"}</td>
+                <td className="px-2 py-1.5">{t.tiendo || "—"}</td>
+                <td className="whitespace-nowrap px-2 py-1.5 font-medium">{ST_LABEL[statusOf(t, today, cfg)]}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  );
+}
 function Info({ text }: { text: string }) {
   return (
     <span title={text} className="inline-grid size-4 shrink-0 cursor-help place-items-center rounded-full border border-muted-foreground/60 text-[10px] font-bold text-muted-foreground">
@@ -204,6 +284,7 @@ export function TourInsights({ model, onGoCalendar, onPickDay, listHost, dayFocu
   const [sort, setSort] = useState<{ k: string; d: 1 | -1 } | null>(null);
   const [page, setPage] = useState(0);
   const [copied, setCopied] = useState("");
+  const [detail, setDetail] = useState(false);
 
   /** Lọc chéo theo khoảng ngày: bấm tháng trên chart, hoặc bấm ngày trên lịch. Ngày trên lịch ưu tiên hơn. */
   const [chartFocus, setChartFocus] = useState<{ a: string; b: string; l: string } | null>(null);
@@ -217,6 +298,9 @@ export function TourInsights({ model, onGoCalendar, onPickDay, listHost, dayFocu
   const prow = useMemo(() => T.filter((t) => inP(t, PP) && dimOk(t, f)), [T, PP, f]);
   const k = useMemo(() => kpi(rows), [rows]);
   const kp = useMemo(() => kpi(prow), [prow]);
+  // Chỉ còn đúng một trường (do chọn trường hoặc tìm kiếm): hiện hồ sơ trường thay cho các chart so sánh.
+  const profile = (!!f.school || f.q.trim() !== "") && new Set(rows.filter((t) => t.kind === "tour").map((t) => t.sk)).size === 1;
+  const showStats = !profile || detail;
   const cs = useMemo(() => capSummary(cap, cfg, P, today), [cap, cfg, P, today]);
   const upRows = rows.filter((t) => statusOf(t, today, cfg) === "up");
   const todo = useMemo(() => todoOf(all, rows, cs, f, today, cfg), [all, rows, cs, f, today, cfg]);
@@ -344,6 +428,9 @@ export function TourInsights({ model, onGoCalendar, onPickDay, listHost, dayFocu
         )}
       </div>
 
+      {profile && <SchoolProfile rows={rows} k={k} today={today} cfg={cfg} detail={detail} onToggle={() => setDetail((v) => !v)} onBack={() => (setF(() => ({ ...EMPTY_FILTERS })), setChartFocus(null), onClearDay?.())} />}
+      {showStats && (
+        <>
       {/* KPI */}
       <KpiRow k={k} kp={kp} cs={cs} rows={rows} lbPrev={lbPrev} cfg={cfg} today={today} />
 
@@ -430,6 +517,9 @@ export function TourInsights({ model, onGoCalendar, onPickDay, listHost, dayFocu
       <CoopHeat rows={T.filter((t) => inP(t, P) && dimOk(t, { ...f, school: "" }))} gr={hg} n={hn} selected={f.school} onPick={(v) => setFilter("school", v)} />
     </Panel>
       </div>
+
+        </>
+      )}
 
       {/* Dữ liệu */}
       <Panel title="Dữ liệu" subtitle="Những điểm trong file cần Sales kiểm tra lại. Dashboard đã xử lý như mô tả, file gốc không bị sửa.">
