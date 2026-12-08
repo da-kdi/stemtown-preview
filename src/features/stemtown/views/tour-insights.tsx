@@ -1,7 +1,7 @@
 import { useAccess } from "@/features/stemtown/lib/access";
 import { createPortal } from "react-dom";
 import { useMemo, useState, type ReactNode } from "react";
-import { Bar, BarChart, CartesianGrid, Cell, LabelList, Line, LineChart, Pie, PieChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { Bar, BarChart, CartesianGrid, Cell, LabelList, Legend, Line, LineChart, Pie, PieChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 
 import { TooltipBox, axisProps } from "@/features/stemtown/components/chart-kit";
 import { Panel } from "@/features/stemtown/components/panel";
@@ -117,13 +117,13 @@ function HBars({
           type="button"
           title={it.tip}
           onClick={() => onPick?.(it.key)}
-          className={cn("grid grid-cols-[minmax(0,38%)_minmax(0,1fr)_auto] items-center gap-2 rounded px-1 py-px text-left text-[11px] hover:bg-secondary", selected === it.key && "bg-secondary")}
+          className={cn("grid grid-cols-[minmax(0,38%)_minmax(0,1fr)_auto] items-center gap-2 rounded px-1 py-0.5 text-left text-xs hover:bg-secondary", selected === it.key && "bg-secondary")}
         >
           <span className="truncate">{it.label}</span>
-          <span className="relative h-2.5">
-            <i className="absolute inset-y-0 left-0 rounded-r" style={{ width: `${(it.v / mx) * 100}%`, background: it.color ?? color }} />
+          <span className="relative h-4">
+            <i className="absolute inset-y-0 left-0 rounded-r-[4px]" style={{ width: `${(it.v / mx) * 100}%`, background: it.color ?? color }} />
           </span>
-          <span className="whitespace-nowrap text-right tabular-nums text-muted-foreground">{fmt(it.v)}</span>
+          <span className="whitespace-nowrap text-right text-[11px] font-medium tabular-nums text-foreground">{fmt(it.v)}</span>
         </button>
       ))}
     </div>
@@ -612,14 +612,10 @@ function CvaChart({ rows, fy, today, cfg, focus, onPick }: { rows: B2BTour[]; fy
   if (!c.nT) return <p className="flex h-64 items-center justify-center text-sm text-muted-foreground">Chưa có tour nào có số điểm danh trong năm tài chính này.</p>;
   return (
     <div>
-      <div className="mb-1 flex flex-wrap gap-x-4 text-xs">
-        <span className="inline-flex items-center gap-1.5"><i className="inline-block h-2.5 w-3 rounded-sm" style={{ background: C_PLAN }} />SL HS hợp đồng</span>
-        <span className="inline-flex items-center gap-1.5"><i className="inline-block h-2.5 w-3 rounded-sm" style={{ background: C_DONE }} />SL HS nghiệm thu</span>
-      </div>
-      <div className="h-[238px]">
+      <div className="h-[280px]">
         <ResponsiveContainer width="100%" height="100%">
-          <BarChart data={c.pts} margin={{ top: 18, right: 8, left: 0, bottom: 0 }} barGap={2} style={{ cursor: "pointer" }} onClick={(e) => { const l = (e as { activeLabel?: string } | null)?.activeLabel; const b = bk.find((x) => x.l === l); if (b) onPick({ a: b.a, b: b.b, l: b.l }); }}>
-            <CartesianGrid vertical={false} stroke="var(--border)" />
+          <BarChart data={c.pts} margin={{ top: 18, right: 8, left: 0, bottom: 0 }} barGap={3} barCategoryGap="14%" style={{ cursor: "pointer" }} onClick={(e) => { const l = (e as { activeLabel?: string } | null)?.activeLabel; const b = bk.find((x) => x.l === l); if (b) onPick({ a: b.a, b: b.b, l: b.l }); }}>
+            <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="var(--border)" />
             <XAxis dataKey="l" {...axisProps} interval={0} />
             <YAxis {...axisProps} width={44} tickFormatter={(v: number) => formatNumber(v)} />
             <Tooltip
@@ -641,14 +637,15 @@ function CvaChart({ rows, fy, today, cfg, focus, onPick }: { rows: B2BTour[]; fy
                 ) : null
               }
             />
-            <Bar dataKey="hc" fill={C_PLAN} radius={[3, 3, 0, 0]} maxBarSize={18} isAnimationActive={false}>
+            <Bar dataKey="hc" name="SL HS hợp đồng" fill={C_PLAN} radius={[3, 3, 0, 0]} maxBarSize={28} isAnimationActive={false}>
               {c.pts.map((x) => <Cell key={x.l} fillOpacity={sel && sel !== x.l ? 0.3 : 1} />)}
-              <LabelList dataKey="hc" position="top" fontSize={9} fill="var(--foreground)" formatter={(v: unknown) => (typeof v === "number" && v > 0 ? formatNumber(v) : "")} />
+              <LabelList dataKey="hc" position="top" fontSize={10} fill="var(--foreground)" formatter={(v: unknown) => (typeof v === "number" && v > 0 ? formatNumber(v) : "")} />
             </Bar>
-            <Bar dataKey="hn" fill={C_DONE} radius={[3, 3, 0, 0]} maxBarSize={18} isAnimationActive={false}>
+            <Bar dataKey="hn" name="SL HS nghiệm thu" fill={C_DONE} radius={[3, 3, 0, 0]} maxBarSize={28} isAnimationActive={false}>
               {c.pts.map((x) => <Cell key={x.l} fillOpacity={sel && sel !== x.l ? 0.3 : 1} />)}
-              <LabelList dataKey="hn" position="top" fontSize={9} fill="var(--foreground)" formatter={(v: unknown) => (typeof v === "number" && v > 0 ? formatNumber(v) : "")} />
+              <LabelList dataKey="hn" position="top" fontSize={10} fill="var(--foreground)" formatter={(v: unknown) => (typeof v === "number" && v > 0 ? formatNumber(v) : "")} />
             </Bar>
+            <Legend wrapperStyle={{ fontSize: 12 }} />
           </BarChart>
         </ResponsiveContainer>
       </div>
