@@ -1,7 +1,7 @@
 import { useAccess } from "@/features/stemtown/lib/access";
 import { createPortal } from "react-dom";
 import { useMemo, useState, type ReactNode } from "react";
-import { Bar, BarChart, CartesianGrid, Cell, LabelList, Legend, Line, LineChart, Pie, PieChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { Bar, BarChart, CartesianGrid, Cell, LabelList, Legend, Line, LineChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 
 import { TooltipBox, axisProps } from "@/features/stemtown/components/chart-kit";
 import { Panel } from "@/features/stemtown/components/panel";
@@ -276,7 +276,6 @@ export function TourInsights({ model, onGoCalendar, onPickDay, listHost, dayFocu
   const [fy, setFy] = useState<number | null>(null);
   const [met, setMet] = useState<"dt" | "hs" | "ut">("dt");
   const [gr, setGr] = useState<Gran>("m");
-  const [segM, setSegM] = useState<"n" | "hs">("n");
   const [top, setTop] = useState<10 | 20>(10);
   const [hg, setHg] = useState<CoopGran>("y");
   const [hn, setHn] = useState<20 | 0>(20);
@@ -475,48 +474,34 @@ export function TourInsights({ model, onGoCalendar, onPickDay, listHost, dayFocu
         </Panel>
       </div>
 
-      {/* Hàng 2: cơ cấu */}
-      <div className="grid items-stretch gap-2.5 xl:grid-cols-3 [&>*]:min-w-0">
-        <LevelPanels rows={rows} f={f} onPick={(v) => setFilter("level", v)} />
-        <SegPanel rows={rows} f={f} segM={segM} setSegM={setSegM} onPick={(v) => setFilter("seg", v)} />
+      {/* Hàng 2: cơ cấu tour + Theo Sale */}
+      <div className="grid items-stretch gap-2.5 xl:grid-cols-2 [&>*]:min-w-0">
+        <StructPanel rows={rows} f={f} setFilter={setFilter} />
+        <Panel title="Theo Sale" className="flex max-h-[360px] min-h-[220px] flex-col overflow-hidden">
+          <SaleTable rows={rows} today={today} cfg={cfg} selected={f.sale} onPick={(v) => setFilter("sale", v)} />
+        </Panel>
       </div>
 
-      {/* Hàng 3: Top trường + Số lần hợp tác */}
-      <div className="grid items-stretch gap-2.5 xl:grid-cols-2 [&>*]:min-w-0">
-        {/* Cột trái cao bằng cột phải (heatmap); bảng Theo Sale trượt dọc trong khung riêng */}
-        <div className="relative min-h-[460px] min-w-0">
-        <div className="flex flex-col gap-2.5 xl:absolute xl:inset-0">
-        <Panel
-          title="Trường / đơn vị có doanh thu dự kiến cao nhất"
-          code="CH-B2B-04"
-          action={<Seg value={String(top) as "10" | "20"} onChange={(v) => setTop(+v as 10 | 20)} options={[{ k: "10", l: "Top 10" }, { k: "20", l: "Top 20" }]} />}
-        >
-          <HBars
-            items={topSchools(rows, top).map((s) => ({ key: s.key, label: s.name, v: s.dk, tip: `${s.name}: ${money(s.dk)}, ${formatNumber(s.hs)} HS, ${s.n} tour` }))}
-            fmt={money}
-            onPick={(key) => setFilter("school", key)}
-            selected={f.school}
-          />
-        </Panel>
-        <Panel title="Theo Sale" className="flex min-h-[150px] flex-1 flex-col overflow-hidden">
-        <SaleTable rows={rows} today={today} cfg={cfg} selected={f.sale} onPick={(v) => setFilter("sale", v)} />
+      {/* Hàng 3: Top trường (kèm số lần hợp tác); heatmap thu gọn */}
+      <Panel
+        title="Trường / đơn vị có doanh thu dự kiến cao nhất"
+        code="CH-B2B-04"
+        action={<Seg value={String(top) as "10" | "20"} onChange={(v) => setTop(+v as 10 | 20)} options={[{ k: "10", l: "Top 10" }, { k: "20", l: "Top 20" }]} />}
+      >
+        <SchoolTable rows={rows} top={top} selected={f.school} onPick={(key) => setFilter("school", key)} />
+        <details className="mt-3 rounded-md border border-border">
+          <summary className="cursor-pointer select-none px-3 py-2 text-xs font-medium text-muted-foreground hover:text-foreground">
+            Xem số lần hợp tác của từng trường theo thời gian (CH-B2B-07)
+          </summary>
+          <div className="space-y-2 p-3">
+            <div className="flex flex-wrap gap-2">
+              <Seg value={hg} onChange={setHg} options={[{ k: "y", l: "Năm" }, { k: "q", l: "Quý" }, { k: "m", l: "Tháng" }]} />
+              <Seg value={String(hn) as "20" | "0"} onChange={(v) => setHn(+v as 20 | 0)} options={[{ k: "20", l: "20 trường" }, { k: "0", l: "Tất cả" }]} />
+            </div>
+            <CoopHeat rows={T.filter((t) => inP(t, P) && dimOk(t, { ...f, school: "" }))} gr={hg} n={hn} selected={f.school} onPick={(v) => setFilter("school", v)} />
+          </div>
+        </details>
       </Panel>
-        </div>
-        </div>
-    <Panel
-        className="flex h-full flex-col"
-      title="Số lần hợp tác của từng trường"
-      code="CH-B2B-07"
-      action={
-        <div className="flex flex-wrap gap-2">
-          <Seg value={hg} onChange={setHg} options={[{ k: "y", l: "Năm" }, { k: "q", l: "Quý" }, { k: "m", l: "Tháng" }]} />
-          <Seg value={String(hn) as "20" | "0"} onChange={(v) => setHn(+v as 20 | 0)} options={[{ k: "20", l: "20 trường" }, { k: "0", l: "Tất cả" }]} />
-        </div>
-      }
-    >
-      <CoopHeat rows={T.filter((t) => inP(t, P) && dimOk(t, { ...f, school: "" }))} gr={hg} n={hn} selected={f.school} onPick={(v) => setFilter("school", v)} />
-    </Panel>
-      </div>
 
         </>
       )}
@@ -746,78 +731,69 @@ function CvaChart({ rows, fy, gr, range, today, cfg, focus, onPick }: { rows: B2
   );
 }
 
-function LevelPanels({ rows, f, onPick }: { rows: B2BTour[]; f: Filters; onPick: (l: string) => void }) {
-  const { list, total } = useMemo(() => byLevel(rows), [rows]);
-  const empty = !list.length || !total;
+function StructPanel({ rows, f, setFilter }: { rows: B2BTour[]; f: Filters; setFilter: (k: keyof Filters, v: string) => void }) {
+  const [dim, setDim] = useState<"lv" | "seg">("lv");
+  const [m, setM] = useState<"dk" | "hs" | "n">("dk");
+  const lv = useMemo(() => byLevel(rows), [rows]);
+  const sg = useMemo(() => bySegment(rows), [rows]);
+  const fmt = (v: number) => (m === "dk" ? money(v) : m === "hs" ? `${formatNumber(v)} HS` : `${v} tour`);
+  const items =
+    dim === "lv"
+      ? lv.list.map((x) => ({ key: x.l, label: x.l, v: x[m], color: x.c, tip: `${x.l}: ${money(x.dk)} dự kiến, ${formatNumber(x.hs)} HS, ${x.n} tour` }))
+      : sg.list.map((x) => ({ key: x.label, label: x.label, v: x[m], tip: `Giá vé ${x.label}: ${money(x.dk)} dự kiến, ${formatNumber(x.hs)} HS, ${x.n} tour` }));
   return (
-    <>
-      <Panel title="Doanh thu dự kiến theo cấp học" code="CH-B2B-02" isEmpty={empty} className="flex h-full flex-col">
-        <div className="flex flex-1 flex-wrap items-center gap-3">
-          <div className="relative h-[150px] w-[150px] shrink-0">
-            <ResponsiveContainer width="100%" height="100%">
-              <PieChart>
-                <Pie data={list.filter((x) => x.dk > 0)} dataKey="dk" nameKey="l" innerRadius={32} outerRadius={54} paddingAngle={1} stroke="none" isAnimationActive={false} onClick={(d: { l?: string }) => d?.l && onPick(d.l)} cursor="pointer">
-                  {list.filter((x) => x.dk > 0).map((x) => (
-                    <Cell key={x.l} fill={x.c} fillOpacity={f.level && f.level !== x.l ? 0.35 : 1} />
-                  ))}
-                </Pie>
-                <Tooltip
-                  content={({ active, payload }) => {
-                    const d = payload?.[0]?.payload as { l: string; dk: number; n: number } | undefined;
-                    return active && d ? (
-                      <TooltipBox label={d.l}>
-                        <p>Doanh thu dự kiến <b>{money(d.dk)}</b></p>
-                        <p>Tỷ trọng <b>{pct(d.dk / total)}</b> · {d.n} tour</p>
-                      </TooltipBox>
-                    ) : null;
-                  }}
-                />
-              </PieChart>
-            </ResponsiveContainer>
-            <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-center">
-              <b className="text-xs">{money(total)}</b>
-            </div>
-          </div>
-          <div className="flex min-w-40 flex-1 flex-col text-[11px]">
-            {list.map((x) => (
-              <button key={x.l} type="button" onClick={() => onPick(x.l)} className={cn("grid grid-cols-[12px_1fr_auto] items-center gap-2 rounded px-1 py-0.5 text-left hover:bg-secondary", f.level === x.l && "bg-secondary")}>
-                <i className="size-3 rounded-sm" style={{ background: x.c }} />
-                <span className="truncate" title={`${x.l}: ${money(x.dk)}`}>{x.l}</span>
-                <span className="tabular-nums text-muted-foreground">{money(x.dk)} · {pct(x.dk / total)}</span>
-              </button>
-            ))}
-          </div>
+    <Panel
+      title="Cơ cấu tour"
+      code="CH-B2B-02/03/05"
+      className="flex h-full flex-col"
+      action={
+        <div className="flex flex-wrap gap-2">
+          <Seg value={dim} onChange={setDim} options={[{ k: "lv", l: "Cấp học" }, { k: "seg", l: "Mức giá vé" }]} />
+          <Seg value={m} onChange={setM} options={[{ k: "dk", l: "Doanh thu" }, { k: "hs", l: "Học sinh" }, { k: "n", l: "Số tour" }]} />
         </div>
-      </Panel>
-      <Panel title="Số học sinh theo cấp học" code="CH-B2B-03" isEmpty={empty} className="flex h-full flex-col">
-        <HBars
-          items={list.map((x) => ({ key: x.l, label: x.l, v: x.hs, color: x.c, tip: `${x.l}: ${formatNumber(x.hs)} HS theo hợp đồng, ${x.n} tour, bình quân ${formatNumber(Math.round(x.hs / x.n))} HS / tour` }))}
-          fmt={(v) => `${formatNumber(v)} HS`}
-          onPick={onPick}
-          selected={f.level}
-        />
-      </Panel>
-    </>
+      }
+    >
+      <HBars items={items} fmt={fmt} onPick={(k) => setFilter(dim === "lv" ? "level" : "seg", k)} selected={dim === "lv" ? f.level : f.seg} />
+      {dim === "seg" && sg.free > 0 && sg.list.length > 0 && <p className="mt-2 text-xs text-muted-foreground">{sg.free} tour miễn phí không xếp mức giá.</p>}
+    </Panel>
   );
 }
 
-function SegPanel({ rows, f, segM, setSegM, onPick }: { rows: B2BTour[]; f: Filters; segM: "n" | "hs"; setSegM: (v: "n" | "hs") => void; onPick: (l: string) => void }) {
-  const { list, free } = useMemo(() => bySegment(rows), [rows]);
+function SchoolTable({ rows, top, selected, onPick }: { rows: B2BTour[]; top: number; selected: string; onPick: (k: string) => void }) {
+  const L = useMemo(() => topSchools(rows, top), [rows, top]);
+  const times = useMemo(() => new Map(coop(rows, "y").R.map((r) => [r.k, r.tot])), [rows]);
+  if (!L.length) return <p className="py-8 text-center text-sm text-muted-foreground">Không có dữ liệu phù hợp với bộ lọc hiện tại.</p>;
+  const mx = Math.max(...L.map((s) => s.dk), 1);
   return (
-    <Panel
-      title="Tour theo mức giá vé / HS"
-      code="CH-B2B-05"
-      className="flex h-full flex-col"
-      action={<Seg value={segM} onChange={setSegM} options={[{ k: "n", l: "Số tour" }, { k: "hs", l: "Học sinh" }]} />}
-    >
-      <HBars
-        items={list.map((s) => ({ key: s.label, label: s.label, v: segM === "n" ? s.n : s.hs, tip: `Giá vé ${s.label}: ${s.n} tour, ${formatNumber(s.hs)} HS, doanh thu dự kiến ${money(s.dk)}` }))}
-        fmt={(v) => (segM === "n" ? `${v} tour` : `${formatNumber(v)} HS`)}
-        onPick={onPick}
-        selected={f.seg}
-      />
-      {free > 0 && list.length > 0 && <p className="mt-2 text-xs text-muted-foreground">{free} tour miễn phí không xếp mức giá.</p>}
-    </Panel>
+    <div className="overflow-auto">
+      <table className="w-full text-xs">
+        <thead>
+          <tr className="border-b border-border text-left text-muted-foreground">
+            <th className="px-2 py-1.5">Trường / đơn vị</th>
+            {["Lần hợp tác", "Số tour", "HS"].map((h) => (
+              <th key={h} className="whitespace-nowrap px-2 py-1.5 text-right">{h}</th>
+            ))}
+            <th className="w-[34%] px-2 py-1.5">DT dự kiến</th>
+          </tr>
+        </thead>
+        <tbody>
+          {L.map((s) => (
+            <tr key={s.key} onClick={() => onPick(s.key)} className={cn("cursor-pointer border-b border-border/60 hover:bg-secondary", selected === s.key && "bg-secondary")}>
+              <td className="max-w-[260px] truncate px-2 py-1.5" title={s.name}>{s.name}</td>
+              <td className="px-2 py-1.5 text-right tabular-nums">{times.get(s.key) ?? 0}</td>
+              <td className="px-2 py-1.5 text-right tabular-nums">{s.n}</td>
+              <td className="px-2 py-1.5 text-right tabular-nums">{formatNumber(s.hs)}</td>
+              <td className="px-2 py-1.5">
+                <div className="flex items-center gap-2">
+                  <div className="h-3 flex-1 bg-secondary"><div className="h-full" style={{ width: `${(s.dk / mx) * 100}%`, background: "#2C8FF9" }} /></div>
+                  <span className="w-16 shrink-0 text-right tabular-nums font-medium">{money(s.dk)}</span>
+                </div>
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
   );
 }
 
