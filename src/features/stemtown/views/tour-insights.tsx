@@ -101,12 +101,14 @@ function HBars({
   onPick,
   selected,
   color = C_PLAN,
+  labelW = "38%",
 }: {
   items: { key: string; label: string; v: number; color?: string; tip: string }[];
   fmt: (v: number) => string;
   onPick?: (key: string) => void;
   selected?: string;
   color?: string;
+  labelW?: string;
 }) {
   const mx = Math.max(1, ...items.map((i) => i.v));
   if (!items.length) return <p className="py-8 text-center text-sm text-muted-foreground">Không có dữ liệu phù hợp với bộ lọc hiện tại.</p>;
@@ -118,7 +120,8 @@ function HBars({
           type="button"
           title={it.tip}
           onClick={() => onPick?.(it.key)}
-          className={cn("grid grid-cols-[minmax(0,38%)_minmax(0,1fr)_auto] items-center gap-2 rounded px-1 py-1 text-left text-xs hover:bg-secondary", selected === it.key && "bg-secondary")}
+          style={{ gridTemplateColumns: `minmax(0,${labelW}) minmax(0,1fr) auto` }}
+          className={cn("grid items-center gap-2 rounded px-1 py-1 text-left text-xs hover:bg-secondary", selected === it.key && "bg-secondary")}
         >
           <span className="truncate">{it.label}</span>
           <span className="relative h-4">
@@ -755,7 +758,7 @@ function StructPanel({ rows, f, setFilter }: { rows: B2BTour[]; f: Filters; setF
         </div>
       }
     >
-      <HBars items={items} fmt={fmt} onPick={(k) => setFilter(dim === "lv" ? "level" : "seg", k)} selected={dim === "lv" ? f.level : f.seg} />
+      <HBars items={items} fmt={fmt} labelW="112px" onPick={(k) => setFilter(dim === "lv" ? "level" : "seg", k)} selected={dim === "lv" ? f.level : f.seg} />
       {dim === "seg" && sg.free > 0 && sg.list.length > 0 && <p className="mt-2 text-xs text-muted-foreground">{sg.free} tour miễn phí không xếp mức giá.</p>}
     </Panel>
   );
