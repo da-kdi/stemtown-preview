@@ -635,9 +635,9 @@ function TrendChart({ range, all, T, f, fy, gr, met, cap, cfg, today, focus, onP
   const pts = useMemo(() => trend(T.filter((t) => dimOk(t, f)), fy, gr, cap, cfg, today, range), [T, f, fy, gr, cap, cfg, today, range]);
   const series =
     met === "dt"
-      ? [{ k: "dk", name: "Doanh thu dự kiến", color: C_PLAN }, { k: "nt", name: "Doanh thu nghiệm thu", color: C_DONE }]
+      ? [{ k: "dk", name: "Doanh thu dự kiến", color: C_PLAN }]
       : met === "hs"
-        ? [{ k: "hs", name: "HS theo hợp đồng", color: C_PLAN }, { k: "tt", name: "HS nghiệm thu", color: C_DONE }]
+        ? [{ k: "hs", name: "HS theo hợp đồng", color: C_PLAN }, { k: "tt", name: "Số học sinh điểm danh", color: C_DONE }]
         : [{ k: "ut", name: "Lấp đầy công suất (mọi tour)", color: C_PLAN }];
   const fmt = (v: number) => (met === "dt" ? money(v) : met === "hs" ? `${formatNumber(v)} HS` : pct(v));
   const ax = (v: number) => (met === "dt" ? (v >= 1e9 ? `${formatNumber(v / 1e9, 1)} tỷ` : `${Math.round(v / 1e6)} tr`) : met === "hs" ? formatNumber(Math.round(v)) : `${Math.round(v * 100)}%`);
@@ -655,7 +655,7 @@ function TrendChart({ range, all, T, f, fy, gr, met, cap, cfg, today, focus, onP
             {s.name}
           </span>
         ))}
-        <span className="text-muted-foreground">{met === "ut" ? "Không lọc theo Sale / cấp học vì sức chứa dùng chung." : `Nghiệm thu chỉ có từ ${dmy(cfg.track)}`}</span>
+        <span className="text-muted-foreground">{met === "ut" ? "Không lọc theo Sale / cấp học vì sức chứa dùng chung." : met === "hs" ? `Điểm danh chỉ có từ ${dmy(cfg.track)}` : ""}</span>
       </div>
       <div className="h-[340px]">
         <ResponsiveContainer width="100%" height="100%">
