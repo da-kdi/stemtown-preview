@@ -1027,7 +1027,6 @@ export function CostStructurePage() {
                 />
               </Bar>
             ))}
-            <Line dataKey="kh" name="KH tháng" stroke="#8C9199" strokeDasharray="5 4" strokeWidth={2} dot={false} connectNulls />
             <Line yAxisId="r" dataKey="cumKh" name="Lũy kế KH" stroke="#E36511" strokeDasharray="5 4" strokeWidth={2} dot={false} connectNulls />
             <Line
               yAxisId="r"
