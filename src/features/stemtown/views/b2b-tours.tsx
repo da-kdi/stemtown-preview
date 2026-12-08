@@ -100,16 +100,10 @@ export function TourSection({
   const scheduleRef = useRef<HTMLDivElement>(null);
   const [dayFocus, setDayFocus] = useState<string | null>(null);
   const [listHost, setListHost] = useState<HTMLDivElement | null>(null);
-  /** Drill-through: trường đang xem toàn bộ lịch (key = unitKeyOf) — dùng chung cho cả 2 tab con. */
-  const [school, setSchool] = useState<{ key: string; name: string } | null>(null);
   const [actionsHost, setActionsHost] = useState<HTMLElement | null>(null);
   const anchorRef = useRef<HTMLSpanElement>(null);
   useEffect(() => {
     setActionsHost(anchorRef.current?.closest("[data-shell-root]")?.querySelector<HTMLElement>("[data-shell-actions]") ?? null);
-  }, []);
-  const drill = useCallback((key: string, name: string) => {
-    setSchool({ key, name });
-    setTimeout(() => scheduleRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }), 50);
   }, []);
   const today = useMemo(() => todayVN(), []);
 
@@ -205,7 +199,7 @@ export function TourSection({
       </div>
       <h3 className="pt-2 text-xs font-bold uppercase tracking-wider text-[var(--brand-dark)]">Lịch tour</h3>
       <div ref={scheduleRef} id="tour-sec-schedule">
-        <TourSchedule key={`s-${version}`} items={scheduleItems} allItems={allItems} today={today} active school={school} onSchool={setSchool} model={model} pickedDay={pickedDay} onFocusDay={(d) => setDayFocus((p) => (p === d ? null : d))} />
+        <TourSchedule key={`s-${version}`} items={scheduleItems} allItems={allItems} today={today} active model={model} pickedDay={pickedDay} onFocusDay={(d) => setDayFocus((p) => (p === d ? null : d))} />
       </div>
       <div ref={setListHost} id="tour-sec-list" className="min-w-0" />
     </>
@@ -851,8 +845,6 @@ function TourSchedule({
   allItems,
   today,
   active,
-  school,
-  onSchool,
   model,
   pickedDay,
   onFocusDay,
@@ -867,8 +859,6 @@ function TourSchedule({
   allItems: TourItem[];
   today: string;
   active: boolean;
-  school: { key: string; name: string } | null;
-  onSchool: (s: { key: string; name: string } | null) => void;
 }) {
   const curMonth = today.slice(0, 7);
   /** "Đã đi" = ngày tour < hôm nay; "Chưa đi" = từ hôm nay trở đi hoặc chưa có ngày cụ thể. */
@@ -1031,21 +1021,6 @@ function TourSchedule({
     };
   }, [weekInfos, weekDays, dated, week]);
 
-  const schoolTours = useMemo(
-    () =>
-      school
-        ? items
-            .filter((r) => unitKeyOf(r) === school.key)
-            .sort((a, b) => (a.date ?? `${a.month}-99`).localeCompare(b.date ?? `${b.month}-99`) || (a.start ?? 0) - (b.start ?? 0))
-        : [],
-    [items, school],
-  );
-  const schoolDays = useMemo(() => new Set(schoolTours.filter((r) => r.date).map((r) => r.date as string)), [schoolTours]);
-  const schoolTot = useMemo(() => totalOf(schoolTours), [schoolTours]);
-  const schoolPanel = useRef<HTMLElement>(null);
-  useEffect(() => {
-    if (active && school) schoolPanel.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
-  }, [active, school]);
   const undatedInRange = useMemo(() => undated.filter((r) => r.month >= range.from.slice(0, 7) && r.month <= range.to.slice(0, 7)), [undated, range]);
   const mList = useMemo(() => {
     let l = dated.filter((r) => r.kind === "tour" && (r.date as string) >= range.from && (r.date as string) <= range.to);
@@ -1163,62 +1138,6 @@ function TourSchedule({
 
   return (
     <div className="space-y-2.5">
-      {school && (
-        <section ref={schoolPanel} className="rounded-xl border border-primary/40 bg-card p-4 shadow-xs">
-          <div className="mb-2 flex flex-wrap items-start justify-between gap-3">
-            <div>
-              <h2 className="text-sm font-semibold">
-                Lịch tour của <span className="text-[var(--brand-dark)]">{school.name}</span>
-              </h2>
-              <p className="mt-0.5 text-xs text-muted-foreground">
-                {formatNumber(schoolTours.length)} tour · {formatNumber(schoolTot.hs)} HS · {fTr(schoolTot.dt)} dự kiến ·{" "}
-                {formatNumber(schoolTours.filter((r) => r.date && r.date < today).length)} đã đi / {formatNumber(schoolTours.filter((r) => !r.date || r.date >= today).length)} sắp tới.
-                Các ngày có tour của trường được viền cam trên lịch tháng; bấm một dòng để tới tuần đó.
-              </p>
-            </div>
-            <button type="button" onClick={() => onSchool(null)} className="rounded-md border border-border px-2.5 py-1 text-xs hover:bg-secondary">
-              Bỏ chọn trường ✕
-            </button>
-          </div>
-          <div className="max-h-72 overflow-auto">
-            <table className="w-full text-xs">
-              <thead className="sticky top-0 bg-card text-muted-foreground">
-                <tr>
-                  {["Ngày", "Khung giờ", "Sale", "SL HS", "SL TT", "DT dự kiến", "Tiến độ", "Nghiệm thu"].map((h, i) => (
-                    <th key={h} className={cn("whitespace-nowrap border-b border-border px-1.5 py-2 font-medium", i >= 3 && i <= 5 ? "text-right" : "text-left")}>
-                      {h}
-                    </th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {schoolTours.map((r) => (
-                  <tr
-                    key={r.id}
-                    className={cn("border-b border-border hover:bg-secondary/60", r.date && "cursor-pointer")}
-                    onClick={() => {
-                      if (!r.date) return;
-                      setSelId(r.id);
-                      selectWeek(mondayOf(r.date), r.date);
-                      tlCard.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
-                    }}
-                  >
-                    <td className="whitespace-nowrap px-1.5 py-1.5">{r.date ? `${WEEKDAYS[weekdayIdx(r.date)]} ${toDMY(r.date)}` : <span style={{ color: WARN }}>Chưa có ngày ({r.month.slice(5, 7)}/{r.month.slice(0, 4)})</span>}</td>
-                    <td className="whitespace-nowrap px-1.5 py-1.5">{r.start !== null && r.end !== null ? `${hhmm(r.start)}–${hhmm(r.end)}` : (r.timeRaw ?? "—")}</td>
-                    <td className="px-1.5 py-1.5">{r.sale ?? ""}</td>
-                    <td className="px-1.5 py-1.5 text-right tabular-nums">{formatNumber(r.students)}</td>
-                    <td className="px-1.5 py-1.5 text-right tabular-nums">{r.actualStudents !== null ? formatNumber(r.actualStudents) : ""}</td>
-                    <td className="px-1.5 py-1.5 text-right tabular-nums">{fTr(r.revenue)}</td>
-                    <td className="px-1.5 py-1.5">{r.status}</td>
-                    <td className="px-1.5 py-1.5">{reconcileStatus(r)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </section>
-      )}
-
       <section className="rounded-xl border border-border bg-card p-4 shadow-xs">
         {/* ---------------- Thanh công cụ kiểu Google Calendar ---------------- */}
         <div className="mb-3 flex flex-wrap items-center gap-2">
@@ -1366,7 +1285,6 @@ function TourSchedule({
                           title={`${WEEKDAYS[i]} ${dm(d)}${holiday ? ` · ${holiday}` : ""} — ${slotLabel}${hasTour ? `. Sáng ${formatNumber(sang)}/${cap}, chiều ${formatNumber(chieu)}/${cap} HS` : " (chưa có tour)"}`}
                           className={cn("relative flex h-[62px] flex-col items-center justify-center rounded-md border text-center transition-colors hover:border-primary", d === focusDay ? "border-2 border-primary shadow-[0_0_0_3px_var(--brand-support)]" : "border-border", d === today && d !== focusDay && "border-primary/60", out && "opacity-35")}
                           style={{
-                                                        boxShadow: schoolDays.has(d) ? "inset 0 0 0 2px #E36511" : undefined,
                           }}
                         >
                           {!out && <span className="absolute right-1.5 top-1.5 size-1.5 rounded-full" style={{ background: dotColor }} />}
@@ -1559,7 +1477,7 @@ function TourSchedule({
                 className="min-w-0 self-start break-words rounded-lg border border-[var(--brand-accent)]/40 p-3 text-sm"
                 style={{ background: "color-mix(in oklab, var(--brand-accent) 12%, transparent)" }}
               >
-                {!sel ? <p className="text-xs text-muted-foreground">Bấm vào một tour trên lịch để xem đầy đủ thông tin.</p> : <TourDetail r={sel} onSchool={() => onSchool({ key: unitKeyOf(sel), name: sel.schoolName })} />}
+                {!sel ? <p className="text-xs text-muted-foreground">Bấm vào một tour trên lịch để xem đầy đủ thông tin.</p> : <TourDetail r={sel} />}
               </aside>
             )}
           </div>
@@ -1589,14 +1507,11 @@ function F({ k, v, hot }: { k: string; v: ReactNode; hot?: boolean }) {
   );
 }
 
-function TourDetail({ r, onSchool }: { r: TourItem; onSchool: () => void }) {
+function TourDetail({ r }: { r: TourItem }) {
   const diff = r.actualStudents !== null ? r.actualStudents - r.students : null;
   return (
     <div>
       <b className="block text-base leading-snug text-[var(--brand-dark)]">{r.schoolName}</b>
-      <button type="button" onClick={onSchool} className="mb-2 mt-0.5 text-xs font-medium text-primary underline-offset-2 hover:underline">
-        Xem tất cả lịch tour của trường →
-      </button>
       <dl className="grid grid-cols-1 gap-y-2 text-xs">
         <F
           k="Ngày, giờ"
