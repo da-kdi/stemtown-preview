@@ -455,8 +455,8 @@ export function TourInsights({ model, onGoCalendar, onPickDay, listHost, dayFocu
         ))}
       </div>
 
-      {/* Hàng 1: xu hướng + HĐ vs nghiệm thu */}
-      <div className="grid items-stretch gap-2.5 xl:grid-cols-2 [&>*]:min-w-0">
+      {/* Hàng 1: xu hướng */}
+      <div className="grid items-stretch gap-2.5 [&>*]:min-w-0">
         <Panel
           title={`Xu hướng theo ${{ d: "ngày", w: "tuần", m: "tháng", q: "quý" }[gr]}`}
           code="CH-B2B-01"
@@ -475,9 +475,6 @@ export function TourInsights({ model, onGoCalendar, onPickDay, listHost, dayFocu
           }
         >
           <TrendChart range={!searching && customSel ? P0 : null} all={all} T={T} f={f} fy={fyV} gr={gr} met={met} cap={cap} cfg={cfg} today={today} focus={dayFocus ? [dayFocus, dayFocus] : chartFocus ? [chartFocus.a, chartFocus.b] : null} onPick={pickBucket} />
-        </Panel>
-        <Panel title="Học sinh theo hợp đồng và theo nghiệm thu" code="CH-B2B-06" className="flex h-full flex-col">
-          <CvaChart rows={T.filter((t) => dimOk(t, f))} fy={fyV} gr={gr} range={!searching && customSel ? P0 : null} today={today} cfg={cfg} focus={dayFocus ? [dayFocus, dayFocus] : chartFocus ? [chartFocus.a, chartFocus.b] : null} onPick={pickBucket} />
         </Panel>
       </div>
 
@@ -694,55 +691,6 @@ function TrendChart({ range, all, T, f, fy, gr, met, cap, cfg, today, focus, onP
               </Line>
             ))}
           </LineChart>
-        </ResponsiveContainer>
-      </div>
-    </div>
-  );
-}
-
-function CvaChart({ rows, fy, gr, range, today, cfg, focus, onPick }: { rows: B2BTour[]; fy: number; gr: Gran; range: [string, string] | null; today: string; cfg: Cfg; focus: [string, string] | null; onPick: (b: { a: string; b: string; l: string }) => void }) {
-  const c = useMemo(() => cva(rows, fy, gr, range), [rows, fy, gr, range]);
-  const bk = c.pts;
-  const sel = focus ? bk.find((b) => b.a <= focus[0] && b.b >= focus[1])?.l : undefined;
-  const miss = rows.filter((t) => statusOf(t, today, cfg) === "chont").length;
-  if (!c.pts.some((x) => x.hc > 0)) return <p className="flex h-64 items-center justify-center text-sm text-muted-foreground">Chưa có tour nào trong khoảng thời gian này.</p>;
-  return (
-    <div>
-      <div className="h-[340px]">
-        <ResponsiveContainer width="100%" height="100%">
-          <BarChart data={c.pts} margin={{ top: 18, right: 8, left: 0, bottom: 0 }} barGap={gr === "d" ? 0 : 3} barCategoryGap="14%" style={{ cursor: "pointer" }} onClick={(e) => { const l = (e as { activeLabel?: string } | null)?.activeLabel; const b = bk.find((x) => x.l === l); if (b) onPick({ a: b.a, b: b.b, l: b.l }); }}>
-            <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="var(--border)" />
-            <XAxis dataKey="l" {...axisProps} interval={gr === "d" ? Math.max(0, Math.ceil(c.pts.length / 12) - 1) : gr === "w" ? (c.pts.length > 14 ? 3 : 0) : 0} />
-            <YAxis {...axisProps} width={44} tickFormatter={(v: number) => formatNumber(v)} />
-            <Tooltip
-              cursor={{ fill: "var(--secondary)" }}
-              content={({ active, payload, label }) =>
-                active && payload?.length ? (
-                  <TooltipBox label={String(label)}>
-                    {(() => {
-                      const p = payload[0]!.payload as { hc: number; hn: number; hcNt: number };
-                      return (
-                        <>
-                          <div className="flex gap-2 py-0.5"><i className="mt-1 size-2 rounded-full" style={{ background: C_PLAN }} />SL HS hợp đồng<b className="ml-auto tabular-nums">{formatNumber(p.hc)} HS</b></div>
-                          <div className="flex gap-2 py-0.5"><i className="mt-1 size-2 rounded-full" style={{ background: C_DONE }} />SL HS nghiệm thu<b className="ml-auto tabular-nums">{formatNumber(p.hn)} HS</b></div>
-                          {p.hcNt > 0 && <div className="mt-1 border-t border-dashed border-border pt-1 text-muted-foreground">Tỷ lệ nghiệm thu (tour đã nghiệm thu) <b className="text-foreground">{pct(p.hn / p.hcNt)}</b></div>}{p.hc > p.hcNt && <div className="text-muted-foreground">Chưa nghiệm thu: <b className="text-foreground">{formatNumber(p.hc - p.hcNt)} HS</b></div>}
-                        </>
-                      );
-                    })()}
-                  </TooltipBox>
-                ) : null
-              }
-            />
-            <Bar dataKey="hc" name="SL HS hợp đồng" fill={C_PLAN} radius={0} maxBarSize={28} isAnimationActive={false}>
-              {c.pts.map((x) => <Cell key={x.l} fillOpacity={sel && sel !== x.l ? 0.3 : 1} />)}
-              <LabelList dataKey="hc" position="top" fontSize={10} fill="var(--foreground)" formatter={(v: unknown) => (typeof v === "number" && v > 0 && (c.pts.length <= 14 || gr === "d") ? formatNumber(v) : "")} />
-            </Bar>
-            <Bar dataKey="hn" name="SL HS nghiệm thu" fill={C_DONE} radius={0} maxBarSize={28} isAnimationActive={false}>
-              {c.pts.map((x) => <Cell key={x.l} fillOpacity={sel && sel !== x.l ? 0.3 : 1} />)}
-              <LabelList dataKey="hn" position="top" fontSize={10} fill="var(--foreground)" formatter={(v: unknown) => (typeof v === "number" && v > 0 && (c.pts.length <= 14 || gr === "d") ? formatNumber(v) : "")} />
-            </Bar>
-            <Legend wrapperStyle={{ fontSize: 12 }} />
-          </BarChart>
         </ResponsiveContainer>
       </div>
     </div>
