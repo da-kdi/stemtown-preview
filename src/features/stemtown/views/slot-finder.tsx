@@ -84,9 +84,6 @@ export function SlotFinder({ items, today, onPickDay }: { items: TourItem[]; tod
         <input type="checkbox" checked={form.includeUnknown} onChange={(e) => { set("includeUnknown", e.target.checked); setApplied((a) => ({ ...a, includeUnknown: e.target.checked })); }} />
         Hiện cả khung giờ thiếu dữ liệu để đối chiếu
       </label>
-      <p className="mt-2 text-[11px] text-muted-foreground">
-        Giờ hoạt động tạm đặt {pad(applied.open)}–{pad(applied.close)}, có thể đổi. Lượt thiếu giờ kết thúc được đánh dấu cần xác nhận và tính từ giờ bắt đầu đến giờ đóng cửa. Ngày chưa ghi lịch chỉ là trống theo file, cần đối chiếu booking mới trước khi chốt.
-      </p>
       <p className="mt-3 text-sm font-medium">
         {formatNumber(res.rows.length)} khung giờ phù hợp · {applied.duration} phút
         {res.skippedUnknown > 0 && (
