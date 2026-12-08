@@ -474,33 +474,34 @@ export function TourInsights({ model, onGoCalendar, onPickDay, listHost, dayFocu
         </Panel>
       </div>
 
-      {/* Hàng 2: cơ cấu tour + Theo Sale */}
+      {/* Hàng 2: cơ cấu tour + Top trường (kèm số lần hợp tác; heatmap thu gọn) */}
       <div className="grid items-stretch gap-2.5 xl:grid-cols-2 [&>*]:min-w-0">
         <StructPanel rows={rows} f={f} setFilter={setFilter} />
-        <Panel title="Theo Sale" className="flex max-h-[360px] min-h-[220px] flex-col overflow-hidden">
-          <SaleTable rows={rows} today={today} cfg={cfg} selected={f.sale} onPick={(v) => setFilter("sale", v)} />
+        <Panel
+          title="Trường / đơn vị có doanh thu dự kiến cao nhất"
+          code="CH-B2B-04"
+          className="flex h-full flex-col"
+          action={<Seg value={String(top) as "10" | "20"} onChange={(v) => setTop(+v as 10 | 20)} options={[{ k: "10", l: "Top 10" }, { k: "20", l: "Top 20" }]} />}
+        >
+          <SchoolTable rows={rows} top={top} selected={f.school} onPick={(key) => setFilter("school", key)} />
+          <details className="mt-3 rounded-md border border-border">
+            <summary className="cursor-pointer select-none px-3 py-2 text-xs font-medium text-muted-foreground hover:text-foreground">
+              Xem số lần hợp tác của từng trường theo thời gian (CH-B2B-07)
+            </summary>
+            <div className="space-y-2 p-3">
+              <div className="flex flex-wrap gap-2">
+                <Seg value={hg} onChange={setHg} options={[{ k: "y", l: "Năm" }, { k: "q", l: "Quý" }, { k: "m", l: "Tháng" }]} />
+                <Seg value={String(hn) as "20" | "0"} onChange={(v) => setHn(+v as 20 | 0)} options={[{ k: "20", l: "20 trường" }, { k: "0", l: "Tất cả" }]} />
+              </div>
+              <CoopHeat rows={T.filter((t) => inP(t, P) && dimOk(t, { ...f, school: "" }))} gr={hg} n={hn} selected={f.school} onPick={(v) => setFilter("school", v)} />
+            </div>
+          </details>
         </Panel>
       </div>
 
-      {/* Hàng 3: Top trường (kèm số lần hợp tác); heatmap thu gọn */}
-      <Panel
-        title="Trường / đơn vị có doanh thu dự kiến cao nhất"
-        code="CH-B2B-04"
-        action={<Seg value={String(top) as "10" | "20"} onChange={(v) => setTop(+v as 10 | 20)} options={[{ k: "10", l: "Top 10" }, { k: "20", l: "Top 20" }]} />}
-      >
-        <SchoolTable rows={rows} top={top} selected={f.school} onPick={(key) => setFilter("school", key)} />
-        <details className="mt-3 rounded-md border border-border">
-          <summary className="cursor-pointer select-none px-3 py-2 text-xs font-medium text-muted-foreground hover:text-foreground">
-            Xem số lần hợp tác của từng trường theo thời gian (CH-B2B-07)
-          </summary>
-          <div className="space-y-2 p-3">
-            <div className="flex flex-wrap gap-2">
-              <Seg value={hg} onChange={setHg} options={[{ k: "y", l: "Năm" }, { k: "q", l: "Quý" }, { k: "m", l: "Tháng" }]} />
-              <Seg value={String(hn) as "20" | "0"} onChange={(v) => setHn(+v as 20 | 0)} options={[{ k: "20", l: "20 trường" }, { k: "0", l: "Tất cả" }]} />
-            </div>
-            <CoopHeat rows={T.filter((t) => inP(t, P) && dimOk(t, { ...f, school: "" }))} gr={hg} n={hn} selected={f.school} onPick={(v) => setFilter("school", v)} />
-          </div>
-        </details>
+      {/* Hàng 3: Theo Sale */}
+      <Panel title="Theo Sale" className="flex max-h-[360px] min-h-[150px] flex-col overflow-hidden">
+        <SaleTable rows={rows} today={today} cfg={cfg} selected={f.sale} onPick={(v) => setFilter("sale", v)} />
       </Panel>
 
         </>
@@ -773,13 +774,13 @@ function SchoolTable({ rows, top, selected, onPick }: { rows: B2BTour[]; top: nu
             {["Lần hợp tác", "Số tour", "HS"].map((h) => (
               <th key={h} className="whitespace-nowrap px-2 py-1.5 text-right">{h}</th>
             ))}
-            <th className="w-[34%] px-2 py-1.5">DT dự kiến</th>
+            <th className="w-[30%] px-2 py-1.5">DT dự kiến</th>
           </tr>
         </thead>
         <tbody>
           {L.map((s) => (
             <tr key={s.key} onClick={() => onPick(s.key)} className={cn("cursor-pointer border-b border-border/60 hover:bg-secondary", selected === s.key && "bg-secondary")}>
-              <td className="max-w-[260px] truncate px-2 py-1.5" title={s.name}>{s.name}</td>
+              <td className="max-w-[180px] truncate px-2 py-1.5" title={s.name}>{s.name}</td>
               <td className="px-2 py-1.5 text-right tabular-nums">{times.get(s.key) ?? 0}</td>
               <td className="px-2 py-1.5 text-right tabular-nums">{s.n}</td>
               <td className="px-2 py-1.5 text-right tabular-nums">{formatNumber(s.hs)}</td>
