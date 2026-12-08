@@ -1163,49 +1163,6 @@ function TourSchedule({
 
   return (
     <div className="space-y-2.5">
-      <TourRangeFilter
-        range={range}
-        setRange={setRange}
-        today={today}
-        resetTo={fullRange}
-        onReset={() => {
-          setMScope("all");
-          setStatuses(new Set());
-          onSchool(null);
-        }}
-        extra={
-          <div className="flex flex-col gap-1">
-            <span className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">Tiến độ</span>
-            <div className="flex flex-wrap gap-1">
-              {(["Đã đi", "Chưa đi"] as const).map((s) => {
-                const on = statuses.has(s);
-                return (
-                  <button
-                    key={s}
-                    type="button"
-                    aria-pressed={on}
-                    onClick={() =>
-                      setStatuses((cur) => {
-                        const n = new Set(cur);
-                        if (n.has(s)) n.delete(s);
-                        else n.add(s);
-                        return n;
-                      })
-                    }
-                    className={cn(
-                      "rounded-md border px-2 py-1.5 text-xs font-medium transition-colors",
-                      on ? "border-primary bg-primary text-primary-foreground" : "border-input text-muted-foreground hover:bg-secondary",
-                    )}
-                  >
-                    {s}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-        }
-      />
-
       {school && (
         <section ref={schoolPanel} className="rounded-xl border border-primary/40 bg-card p-4 shadow-xs">
           <div className="mb-2 flex flex-wrap items-start justify-between gap-3">
@@ -1278,6 +1235,29 @@ function TourSchedule({
           </div>
           <h2 className="text-lg font-semibold text-[var(--brand-dark)]">{calTitle}</h2>
           <div className="ml-auto flex flex-wrap items-center gap-2">
+            <div className="inline-flex items-center gap-1 rounded-lg border border-border bg-card p-1" aria-label="Tiến độ">
+              {(["Đã đi", "Chưa đi"] as const).map((st) => {
+                const on = statuses.has(st);
+                return (
+                  <button
+                    key={st}
+                    type="button"
+                    aria-pressed={on}
+                    onClick={() =>
+                      setStatuses((cur) => {
+                        const n = new Set(cur);
+                        if (n.has(st)) n.delete(st);
+                        else n.add(st);
+                        return n;
+                      })
+                    }
+                    className={cn("rounded-md px-2.5 py-1 text-xs font-medium transition-colors", on ? "bg-secondary text-secondary-foreground" : "text-muted-foreground hover:bg-secondary/60")}
+                  >
+                    {st}
+                  </button>
+                );
+              })}
+            </div>
             <div className="inline-flex items-center gap-1 rounded-lg border border-border bg-card p-1">
               {HEAT_METRICS.map((m) => (
                 <button
