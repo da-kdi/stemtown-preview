@@ -1220,6 +1220,7 @@ function TourSchedule({
               <MiniMonth m={miniMonth} size="md" />
             </div>
             <div className="space-y-1.5 text-[11px] text-muted-foreground">
+              <p className="text-[11px] font-semibold uppercase tracking-wide text-foreground">Chú thích</p>
               <div className="flex items-center gap-1.5">
                 <i className="size-2 rounded-full bg-[#2e9e5b]" /> Còn 2 buổi
                 <i className="ml-1 size-2 rounded-full" style={{ background: WARN }} /> Còn 1 buổi
