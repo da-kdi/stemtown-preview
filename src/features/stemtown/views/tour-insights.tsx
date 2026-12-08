@@ -171,11 +171,10 @@ function SchoolProfile({ rows, k, today, cfg, detail, onToggle, onBack }: { rows
           </button>
         </div>
       </div>
-      <div className="mt-3 grid grid-cols-2 gap-2 md:grid-cols-3 xl:grid-cols-6">
+      <div className="mt-3 grid grid-cols-2 gap-2 md:grid-cols-3 xl:grid-cols-5">
         {tile("Số tour", k.n, [cnt("nt") && `${cnt("nt")} đã nghiệm thu`, cnt("up") && `${cnt("up")} sắp tới`, cnt("chont") && `${cnt("chont")} chờ nghiệm thu`, cnt("nodate") && `${cnt("nodate")} chưa chốt ngày`].filter(Boolean).join(" · ") || undefined)}
         {tile("HS theo hợp đồng", <>{formatNumber(k.hs)} <span className="text-xs font-medium text-muted-foreground">HS</span></>, k.ttHs ? `Nghiệm thu ${formatNumber(k.tt)}/${formatNumber(k.ttHs)}` : "Chưa có điểm danh")}
         {tile("Doanh thu dự kiến", money(k.dk))}
-        {tile("Doanh thu nghiệm thu", k.ntN ? money(k.nt) : "—", k.ntN ? `${k.ntN} tour · dự kiến ${money(k.ntDk)}` : "Chưa có tour nghiệm thu")}
         {tile("Tour gần nhất", last?.date ? dmy(last.date) : "—", last ? ST_LABEL[statusOf(last, today, cfg)] : undefined)}
         {tile("Tour sắp tới", next?.date ? dmy(next.date) : "—", next ? `${next.gio || ""} · ${formatNumber(next.hs)} HS`.replace(/^ · /, "") : undefined)}
       </div>
@@ -571,7 +570,7 @@ export function TourInsights({ model, onGoCalendar, onPickDay, listHost, dayFocu
 function KpiRow({ k, kp, cs, rows, lbPrev, cfg, today }: { k: Kpi; kp: Kpi; cs: ReturnType<typeof capSummary>; rows: B2BTour[]; lbPrev: string; cfg: Cfg; today: string }) {
   const upDk = sum(rows.filter((t) => statusOf(t, today, cfg) === "up"), (t) => t.dtdk);
   return (
-    <div className="grid gap-3 md:grid-cols-3 xl:grid-cols-5 [&>*]:min-w-0">
+    <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4 [&>*]:min-w-0">
       <TourKpi
         label="Số tour"
         def="Đơn hàng B2B = mỗi dòng tour có SL HS trong file Sales. Khách hàng = số trường / đơn vị khác nhau."
@@ -594,13 +593,6 @@ function KpiRow({ k, kp, cs, rows, lbPrev, cfg, today }: { k: Kpi; kp: Kpi; cs: 
         value={money(k.dk)}
         delta={<Delta a={k.dk} b={kp.dk} label={lbPrev} />}
         sub={<>Sắp tới <b>{money(upDk)}</b></>}
-      />
-      <TourKpi
-        label="Doanh thu nghiệm thu"
-        def='Cột "DT THỰC TẾ" (SL TT điểm danh × Giá vé) của tour đã có số điểm danh. Chưa đối chiếu với biên bản nghiệm thu và sổ Kế toán. Thực thu cần dữ liệu ngân hàng nên chưa hiển thị.'
-        value={k.ntN ? money(k.nt) : "—"}
-        delta={k.ntN ? <span className="text-muted-foreground">{k.ntN} tour · dự kiến {money(k.ntDk)}</span> : undefined}
-        sub={<span title="Chưa đủ dữ liệu để tính thực thu (cần dữ liệu ngân hàng)">Thực thu: —</span>}
       />
       <TourKpi
         label="Công suất lấp đầy"
