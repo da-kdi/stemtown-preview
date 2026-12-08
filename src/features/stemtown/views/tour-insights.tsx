@@ -592,7 +592,7 @@ function TrendChart({ range, all, T, f, fy, gr, met, cap, cfg, today, focus, onP
             {sel && <ReferenceLine x={sel.l} stroke="#2C8FF9" strokeWidth={14} strokeOpacity={0.15} />}
             {series.map((s) => (
               <Line key={s.k} dataKey={s.k} stroke={s.color} strokeWidth={2} dot={pts.length <= 40 && gr !== "w"} connectNulls={false} isAnimationActive={false}>
-                {pts.length <= 14 && (
+                {(pts.length <= 14 || gr === "d") && (
                   <LabelList dataKey={s.k} position={s.k === "nt" || s.k === "tt" ? "bottom" : "top"} offset={6} fontSize={10} fill="var(--foreground)" formatter={(v: unknown) => (typeof v === "number" && v > 0 ? lab(v) : "")} />
                 )}
               </Line>
