@@ -801,14 +801,13 @@ function SchoolTable({ rows, top, selected, onPick }: { rows: B2BTour[]; top: nu
 function SaleTable({ rows, today, cfg, selected, onPick }: { rows: B2BTour[]; today: string; cfg: Cfg; selected: string; onPick: (s: string) => void }) {
   const L = useMemo(() => bySale(rows, today, cfg), [rows, today, cfg]);
   if (!L.length) return <p className="py-8 text-center text-sm text-muted-foreground">Không có dữ liệu phù hợp với bộ lọc hiện tại.</p>;
-  const warn = (n: number) => (n ? <b style={{ color: C_WARN }}>{n}</b> : "—");
   return (
     <div className="min-h-0 flex-1 overflow-auto">
       <table className="w-full text-xs">
         <thead className="sticky top-0 bg-card">
           <tr className="border-b border-border text-left text-muted-foreground">
             <th className="px-2 py-1.5">Sale</th>
-            {["Tour", "HS", "DT dự kiến", "DT nghiệm thu", "Chưa chốt HĐ", "Chờ nghiệm thu"].map((h) => (
+            {["Tour", "HS", "DT dự kiến", "DT nghiệm thu"].map((h) => (
               <th key={h} className="whitespace-nowrap px-2 py-1.5 text-right">{h}</th>
             ))}
           </tr>
@@ -821,8 +820,6 @@ function SaleTable({ rows, today, cfg, selected, onPick }: { rows: B2BTour[]; to
               <td className="px-2 py-1.5 text-right tabular-nums">{formatNumber(x.hs)}</td>
               <td className="px-2 py-1.5 text-right tabular-nums">{money(x.dk)}</td>
               <td className="px-2 py-1.5 text-right tabular-nums">{x.nt ? money(x.nt) : "—"}</td>
-              <td className="px-2 py-1.5 text-right tabular-nums">{warn(x.nc)}</td>
-              <td className="px-2 py-1.5 text-right tabular-nums">{warn(x.ch)}</td>
             </tr>
           ))}
         </tbody>
