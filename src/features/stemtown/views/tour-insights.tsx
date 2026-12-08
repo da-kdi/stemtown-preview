@@ -276,7 +276,7 @@ export function TourInsights({ model, onGoCalendar, onPickDay, listHost, dayFocu
   const [fy, setFy] = useState<number | null>(null);
   const [met, setMet] = useState<"dt" | "hs" | "ut">("dt");
   const [gr, setGr] = useState<Gran>("m");
-  const [top, setTop] = useState<10 | 20>(20);
+  const [top, setTop] = useState<10 | 20>(10);
   const [hg, setHg] = useState<CoopGran>("y");
   const [hn, setHn] = useState<20 | 0>(20);
   const [tab, setTab] = useState<ListTab>("up");
@@ -476,11 +476,14 @@ export function TourInsights({ model, onGoCalendar, onPickDay, listHost, dayFocu
 
       {/* Hàng 2: [Cơ cấu tour + Theo Sale] | Top trường (kèm số lần hợp tác; heatmap thu gọn) */}
       <div className="grid items-stretch gap-2.5 xl:grid-cols-2 [&>*]:min-w-0">
-        <div className="flex min-w-0 flex-col gap-2.5">
-          <StructPanel rows={rows} f={f} setFilter={setFilter} />
-          <Panel title="Theo Sale" className="flex min-h-[150px] flex-1 flex-col overflow-hidden">
-            <SaleTable rows={rows} today={today} cfg={cfg} selected={f.sale} onPick={(v) => setFilter("sale", v)} />
-          </Panel>
+        {/* Cột trái cao bằng cột phải; bảng Theo Sale cuộn trong khung */}
+        <div className="relative min-h-[520px] min-w-0">
+          <div className="flex flex-col gap-2.5 xl:absolute xl:inset-0">
+            <StructPanel rows={rows} f={f} setFilter={setFilter} />
+            <Panel title="Theo Sale" className="flex min-h-[150px] flex-1 flex-col overflow-hidden">
+              <SaleTable rows={rows} today={today} cfg={cfg} selected={f.sale} onPick={(v) => setFilter("sale", v)} />
+            </Panel>
+          </div>
         </div>
         <Panel
           title="Trường / đơn vị có doanh thu dự kiến cao nhất"
