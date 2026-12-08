@@ -1445,49 +1445,7 @@ function TourSchedule({
                     Chi tiết tour {detailOpen ? "▸ ẩn" : "▸ hiện"}
                   </button>
                 </p>
-          {focusDay && (
-            <div className="mb-3 rounded-lg border border-border bg-secondary/30 p-3">
-              <p className="mb-2 text-xs font-semibold">
-                Slot trống {WEEKDAYS[weekdayIdx(focusDay)]} {dm(focusDay)}
-              </p>
-              {(() => {
-                const cap = TOUR_RULES.capacityWarn;
-                const slots = daySlots(dated, focusDay);
-                const dayStart = TOUR_RULES.fullDay[0];
-                const dayEnd = TOUR_RULES.fullDay[1];
-                const rows: { start: number; end: number; load: number }[] = [];
-                let cursor: number = dayStart;
-                for (const s of slots) {
-                  if (s.start > cursor) rows.push({ start: cursor, end: s.start, load: 0 });
-                  rows.push({ start: s.start, end: s.end, load: s.load });
-                  cursor = s.end;
-                }
-                if (cursor < dayEnd) rows.push({ start: cursor, end: dayEnd, load: 0 });
-                return (
-                  <div className="grid gap-1.5">
-                    {rows.map((r, i) => {
-                      const pct = Math.min(100, Math.round((r.load / cap) * 100));
-                      const full = r.load >= cap;
-                      return (
-                        <div key={i} className="grid grid-cols-[92px_1fr_auto] items-center gap-2 text-xs">
-                          <span className="tabular-nums text-muted-foreground">
-                            {hhmm(r.start)}–{hhmm(r.end)}
-                          </span>
-                          <div className="h-3 overflow-hidden bg-secondary">
-                            <div className="h-full" style={{ width: `${pct}%`, background: full ? "var(--destructive)" : r.load > 0 ? WARN : "transparent" }} />
-                          </div>
-                          <span className={cn("whitespace-nowrap font-medium", full && "text-destructive")}>
-                            {r.load === 0 ? `Trống · còn ${formatNumber(cap)} HS` : full ? `${formatNumber(r.load)}/${cap} · FULL` : `${formatNumber(r.load)}/${cap} · còn ${formatNumber(cap - r.load)} HS`}
-                          </span>
-                        </div>
-                      );
-                    })}
-                  </div>
-                );
-              })()}
-            </div>
-          )}
-
+          {focusDay && <DayDetail model={model} date={focusDay} />}
 
           <div className={cn("grid gap-3", detailOpen ? "lg:grid-cols-[minmax(0,1fr)_200px]" : "grid-cols-1")}>
             <div className="min-w-0">
