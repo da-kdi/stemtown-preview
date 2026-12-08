@@ -22,6 +22,8 @@ export type SlotRow = {
   /** Khoảng giờ bắt đầu có thể chọn (chỉ có khi tìm chỗ cho đoàn mới). */
   pickFrom: number | null;
   pickTo: number | null;
+  /** Giờ bắt đầu có thể chọn, tách theo buổi (sáng bắt đầu trước 12:00, chiều từ 12:00). */
+  picks: { k: "Sáng" | "Chiều"; from: number; to: number }[];
   peak: number;
   free: number;
   after: number;
@@ -40,10 +42,22 @@ export const parseHM = (s: string, fallback: number) => {
 };
 
 const MAX_DAYS = 400;
+const NOON = TOUR_RULES.morningEnd;
+/** Buổi chiều mở từ 13:00. */
+const PM_START = 13;
+/** Tách khoảng giờ bắt đầu có thể chọn thành 2 lựa chọn: buổi sáng và buổi chiều. */
+function pickRanges(from: number, to: number, on: boolean): SlotRow["picks"] {
+  if (!on || to < from) return [];
+  const out: SlotRow["picks"] = [];
+  if (from < NOON) out.push({ k: "Sáng", from, to: Math.min(to, NOON) });
+  const pm = Math.max(from, PM_START);
+  if (to >= pm) out.push({ k: "Chiều", from: pm, to });
+  return out;
+}
 
 /**
  * Tìm khung giờ theo tải đồng thời (sweep-line). Tính TẤT CẢ lượt đã ghi trong file (không phụ thuộc bộ lọc sale/công ty).
- * Lượt thiếu giờ kết thúc được coi là chiếm từ giờ bắt đầu đến giờ đóng cửa (cần xác nhận).
+ * Lượt thiếu giờ kết thúc dùng giờ kết thúc theo rule (sáng đến 12:00, chiều đến giờ đóng buổi chiều), cần xác nhận.
  * Lượt không đọc được giờ bắt đầu không xếp được vào trục giờ: ngày có lượt đó chỉ hiện khi bật "hiện cả khung giờ thiếu dữ liệu".
  */
 export function findSlots(items: TourItem[], p: SlotParams): SlotResult {
@@ -77,7 +91,7 @@ export function findSlots(items: TourItem[], p: SlotParams): SlotResult {
     }
     const placed = list
       .filter((r) => r.start !== null)
-      .map((r) => ({ s: r.start as number, e: r.endAssumed ? p.close : (r.end as number), hs: r.students, assumed: r.endAssumed }))
+      .map((r) => ({ s: r.start as number, e: r.end as number, hs: r.students, assumed: r.endAssumed }))
       .filter((r) => r.e > r.s && r.hs > 0);
     const cuts = Array.from(new Set([lo, hi, ...placed.flatMap((r) => [r.s, r.e]).filter((x) => x > lo && x < hi)])).sort((a, b) => a - b);
     const segs = cuts.slice(0, -1).map((s, i) => {
@@ -98,12 +112,13 @@ export function findSlots(items: TourItem[], p: SlotParams): SlotResult {
       : unknown.length
         ? "Có tour thiếu giờ, chưa tính vào tải — cần đối chiếu"
         : placed.some((r) => r.assumed)
-          ? "Có tour thiếu giờ kết thúc, tính đến giờ đóng cửa — cần xác nhận"
+          ? "Có tour thiếu giờ kết thúc, đang tính theo rule buổi — cần xác nhận"
           : "Theo lịch giờ đã ghi";
     wins
       .filter((w) => w.e - w.s >= need - 1e-9)
       .forEach((w) =>
         rows.push({
+          picks: pickRanges(w.s, w.e - p.duration / 60, p.mode === "fit" || p.mode === "empty"),
           date: d,
           start: w.s,
           end: w.e,

@@ -113,7 +113,9 @@ export function SlotFinder({ items, today, onPickDay }: { items: TourItem[]; tod
                     </button>
                   </td>
                   <td className="whitespace-nowrap px-3 py-2 tabular-nums">{pad(r.start)}–{pad(r.end)}</td>
-                  <td className="whitespace-nowrap px-3 py-2 tabular-nums">{r.pickFrom === null ? "—" : `${pad(r.pickFrom)}–${pad(r.pickTo as number)}`}</td>
+                  <td className="whitespace-nowrap px-3 py-2 tabular-nums">
+                    {r.picks.length ? r.picks.map((x) => <div key={x.k}><b className="font-semibold">{x.k}</b> {pad(x.from)}–{pad(x.to)}</div>) : "—"}
+                  </td>
                   <td className="px-3 py-2 tabular-nums">{formatNumber(r.peak)}/{CAP}</td>
                   <td className="px-3 py-2 tabular-nums">{r.free < 0 ? `Vượt ${formatNumber(-r.free)} HS` : `${formatNumber(r.free)} HS`}</td>
                   <td className="px-3 py-2 tabular-nums">{r.after < 0 ? `Thiếu ${formatNumber(-r.after)} HS` : `${formatNumber(r.after)} HS`}</td>
