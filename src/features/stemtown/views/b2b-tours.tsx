@@ -30,7 +30,7 @@ import { bucketLabel, bucketOf, replaceTourRows, sortBuckets, targetFor, targetF
 import { DEFAULT_CFG, buildCap, normalize, sesInfo } from "@/features/stemtown/lib/tour-b2b";
 import { recordsToRaw } from "@/features/stemtown/lib/tour-b2b-raw";
 import { TourInsights, type B2BModel } from "@/features/stemtown/views/tour-insights";
-import { CAP_LEGEND, DayDetail, FreeSlotList, SesBars } from "@/features/stemtown/views/tour-capacity";
+import { CAP_LEGEND, DayDetail, SesBars } from "@/features/stemtown/views/tour-capacity";
 import { formatNumber, formatPercent, formatShort } from "@/features/stemtown/lib/format";
 import {
   clearImportedTours,
@@ -1423,16 +1423,6 @@ function TourSchedule({
                   </p>
                 )}
                 <DayDetail model={model} date={focusDay ?? today} />
-                <FreeSlotList
-                  model={model}
-                  size={groupSize}
-                  setSize={setGroupSize}
-                  onPick={(d) => {
-                    goTo(d);
-                    onFocusDay?.(d);
-                    monthTop.current?.scrollIntoView({ behavior: "smooth", block: "start" });
-                  }}
-                />
               </div>
             )}
 
