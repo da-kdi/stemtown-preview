@@ -51,9 +51,6 @@ export function SlotFinder({ items, today, onPickDay }: { items: TourItem[]; tod
   return (
     <section className="rounded-xl border border-border bg-card p-4 shadow-xs">
       <h2 className="text-sm font-semibold">Tìm khung giờ nhận đoàn mới</h2>
-      <p className="mt-0.5 text-xs text-muted-foreground">
-        Giới hạn {CAP} HS cùng lúc. Tính tất cả lượt đã ghi trong file, kể cả khi bộ lọc sale/công ty đang ẩn chúng.
-      </p>
       <form
         className="mt-3 flex flex-wrap items-end gap-3"
         onSubmit={(e) => {
