@@ -579,12 +579,15 @@ export function trend(rows: B2BTour[], fy: number, gr: Gran, cap: CapMap, cfg: C
     return { ...b, dk: sum(r, (t) => t.dtdk), nt: past ? sum(nt, (t) => t.dtnt) : null, hs: sum(r, (t) => t.hs), tt: past ? sum(nt, (t) => t.tt) : null, ut: capSummary(cap, cfg, [b.a, b.b], today).util, n: r.length };
   });
 }
-export type CvaPoint = { l: string; hc: number; hn: number };
+export type CvaPoint = { l: string; hc: number; hn: number; hcNt: number };
 export function cva(rows: B2BTour[], fy: number, gr: Gran = "m", range?: [string, string] | null): { pts: (CvaPoint & { a: string; b: string })[]; nT: number; tt: number; hs: number } {
   const T = rows.filter((t) => t.tt != null);
+  const D = rows.filter((t) => t.date);
   const pts = (range ? bucketsIn(range, gr) : buckets(fy, gr)).map((b) => {
-    const r = T.filter((t) => t.date! >= b.a && t.date! <= b.b);
-    return { l: b.l, a: b.a, b: b.b, hc: sum(r, (t) => t.hs), hn: sum(r, (t) => t.tt) };
+    const all = D.filter((t) => t.date! >= b.a && t.date! <= b.b);
+    const nt = all.filter((t) => t.tt != null);
+    // hc: mọi tour trong kỳ (kể cả chưa nghiệm thu); hcNt: chỉ tour đã nghiệm thu, để tính tỷ lệ nghiệm thu đúng mẫu.
+    return { l: b.l, a: b.a, b: b.b, hc: sum(all, (t) => t.hs), hn: sum(nt, (t) => t.tt), hcNt: sum(nt, (t) => t.hs) };
   });
   return { pts, nT: T.length, tt: sum(T, (t) => t.tt), hs: sum(T, (t) => t.hs) };
 }

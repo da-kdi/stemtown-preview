@@ -702,7 +702,7 @@ function CvaChart({ rows, fy, gr, range, today, cfg, focus, onPick }: { rows: B2
   const bk = c.pts;
   const sel = focus ? bk.find((b) => b.a <= focus[0] && b.b >= focus[1])?.l : undefined;
   const miss = rows.filter((t) => statusOf(t, today, cfg) === "chont").length;
-  if (!c.nT) return <p className="flex h-64 items-center justify-center text-sm text-muted-foreground">Chưa có tour nào có số điểm danh trong năm tài chính này.</p>;
+  if (!c.pts.some((x) => x.hc > 0)) return <p className="flex h-64 items-center justify-center text-sm text-muted-foreground">Chưa có tour nào trong khoảng thời gian này.</p>;
   return (
     <div>
       <div className="h-[280px]">
@@ -717,12 +717,12 @@ function CvaChart({ rows, fy, gr, range, today, cfg, focus, onPick }: { rows: B2
                 active && payload?.length ? (
                   <TooltipBox label={String(label)}>
                     {(() => {
-                      const p = payload[0]!.payload as { hc: number; hn: number };
+                      const p = payload[0]!.payload as { hc: number; hn: number; hcNt: number };
                       return (
                         <>
                           <div className="flex gap-2 py-0.5"><i className="mt-1 size-2 rounded-full" style={{ background: C_PLAN }} />SL HS hợp đồng<b className="ml-auto tabular-nums">{formatNumber(p.hc)} HS</b></div>
                           <div className="flex gap-2 py-0.5"><i className="mt-1 size-2 rounded-full" style={{ background: C_DONE }} />SL HS nghiệm thu<b className="ml-auto tabular-nums">{formatNumber(p.hn)} HS</b></div>
-                          {p.hc > 0 && <div className="mt-1 border-t border-dashed border-border pt-1 text-muted-foreground">Tỷ lệ nghiệm thu <b className="text-foreground">{pct(p.hn / p.hc)}</b></div>}
+                          {p.hcNt > 0 && <div className="mt-1 border-t border-dashed border-border pt-1 text-muted-foreground">Tỷ lệ nghiệm thu (tour đã nghiệm thu) <b className="text-foreground">{pct(p.hn / p.hcNt)}</b></div>}{p.hc > p.hcNt && <div className="text-muted-foreground">Chưa nghiệm thu: <b className="text-foreground">{formatNumber(p.hc - p.hcNt)} HS</b></div>}
                         </>
                       );
                     })()}
@@ -732,11 +732,11 @@ function CvaChart({ rows, fy, gr, range, today, cfg, focus, onPick }: { rows: B2
             />
             <Bar dataKey="hc" name="SL HS hợp đồng" fill={C_PLAN} radius={0} maxBarSize={28} isAnimationActive={false}>
               {c.pts.map((x) => <Cell key={x.l} fillOpacity={sel && sel !== x.l ? 0.3 : 1} />)}
-              <LabelList dataKey="hc" position="top" fontSize={10} fill="var(--foreground)" formatter={(v: unknown) => (typeof v === "number" && v > 0 && c.pts.length <= 14 ? formatNumber(v) : "")} />
+              <LabelList dataKey="hc" position="top" fontSize={10} fill="var(--foreground)" formatter={(v: unknown) => (typeof v === "number" && v > 0 && (c.pts.length <= 14 || gr === "d") ? formatNumber(v) : "")} />
             </Bar>
             <Bar dataKey="hn" name="SL HS nghiệm thu" fill={C_DONE} radius={0} maxBarSize={28} isAnimationActive={false}>
               {c.pts.map((x) => <Cell key={x.l} fillOpacity={sel && sel !== x.l ? 0.3 : 1} />)}
-              <LabelList dataKey="hn" position="top" fontSize={10} fill="var(--foreground)" formatter={(v: unknown) => (typeof v === "number" && v > 0 && c.pts.length <= 14 ? formatNumber(v) : "")} />
+              <LabelList dataKey="hn" position="top" fontSize={10} fill="var(--foreground)" formatter={(v: unknown) => (typeof v === "number" && v > 0 && (c.pts.length <= 14 || gr === "d") ? formatNumber(v) : "")} />
             </Bar>
             <Legend wrapperStyle={{ fontSize: 12 }} />
           </BarChart>
