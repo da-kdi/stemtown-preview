@@ -516,19 +516,6 @@ export function TourInsights({ model, onGoCalendar, onPickDay, listHost, dayFocu
         </>
       )}
 
-      {/* Dữ liệu */}
-      <Panel title="Dữ liệu" subtitle="Những điểm trong file cần Sales kiểm tra lại. Dashboard đã xử lý như mô tả, file gốc không bị sửa.">
-        <details>
-          <summary className="cursor-pointer text-sm font-semibold text-[var(--brand-dark)]">{dq.length} điểm trong file cần Sales kiểm tra lại</summary>
-          <ul className="mt-2 list-disc space-y-0.5 pl-5 text-xs">
-            {dq.map((x, i) => (
-              <li key={i}>
-                Dòng {x.row}: {x.t}
-              </li>
-            ))}
-          </ul>
-        </details>
-      </Panel>
       {listHost ? createPortal(<>
       <div id="tour-list-anchor" />
       <TourList
@@ -547,6 +534,20 @@ export function TourInsights({ model, onGoCalendar, onPickDay, listHost, dayFocu
         copied={copied}
         setCopied={setCopied}
       />
+      <div className="mt-2.5">
+      <Panel title="Dữ liệu" subtitle="Những điểm trong file cần Sales kiểm tra lại. Dashboard đã xử lý như mô tả, file gốc không bị sửa.">
+        <details>
+          <summary className="cursor-pointer text-sm font-semibold text-[var(--brand-dark)]">{dq.length} điểm trong file cần Sales kiểm tra lại</summary>
+          <ul className="mt-2 list-disc space-y-0.5 pl-5 text-xs">
+            {dq.map((x, i) => (
+              <li key={i}>
+                Dòng {x.row}: {x.t}
+              </li>
+            ))}
+          </ul>
+        </details>
+      </Panel>
+      </div>
 
       </>, listHost) : <>
       <div id="tour-list-anchor" />
@@ -566,6 +567,20 @@ export function TourInsights({ model, onGoCalendar, onPickDay, listHost, dayFocu
         copied={copied}
         setCopied={setCopied}
       />
+      <div className="mt-2.5">
+      <Panel title="Dữ liệu" subtitle="Những điểm trong file cần Sales kiểm tra lại. Dashboard đã xử lý như mô tả, file gốc không bị sửa.">
+        <details>
+          <summary className="cursor-pointer text-sm font-semibold text-[var(--brand-dark)]">{dq.length} điểm trong file cần Sales kiểm tra lại</summary>
+          <ul className="mt-2 list-disc space-y-0.5 pl-5 text-xs">
+            {dq.map((x, i) => (
+              <li key={i}>
+                Dòng {x.row}: {x.t}
+              </li>
+            ))}
+          </ul>
+        </details>
+      </Panel>
+      </div>
 
       </>}
     </div>
