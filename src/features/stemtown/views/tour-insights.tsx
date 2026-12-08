@@ -121,7 +121,7 @@ function HBars({
         >
           <span className="truncate">{it.label}</span>
           <span className="relative h-4">
-            <i className="absolute inset-y-0 left-0 rounded-r-[4px]" style={{ width: `${(it.v / mx) * 100}%`, background: it.color ?? color }} />
+            <i className="absolute inset-y-0 left-0 " style={{ width: `${(it.v / mx) * 100}%`, background: it.color ?? color }} />
           </span>
           <span className="whitespace-nowrap text-right text-[11px] font-medium tabular-nums text-foreground">{fmt(it.v)}</span>
         </button>
@@ -306,6 +306,10 @@ export function TourInsights({ model, onGoCalendar, onPickDay, listHost, dayFocu
             })}
           </div>
         </div>
+        <div className="flex flex-col gap-0.5">
+          <span className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">Xem theo</span>
+          <Seg value={gr} onChange={setGr} options={[{ k: "d", l: "Ngày" }, { k: "w", l: "Tuần" }, { k: "m", l: "Tháng" }, { k: "q", l: "Quý" }]} />
+        </div>
         <Field label="Sale">
           <select className={sel} value={f.sale} onChange={(e) => setF((s) => ({ ...s, sale: e.target.value }))}>
             <option value="">Tất cả</option>
@@ -369,7 +373,6 @@ export function TourInsights({ model, onGoCalendar, onPickDay, listHost, dayFocu
         <Panel title={`Xu hướng theo ${{ d: "ngày", w: "tuần", m: "tháng", q: "quý" }[gr]}`} code="CH-B2B-01" className="flex h-full flex-col">
           <div className="mb-2 flex flex-wrap items-center gap-2">
             <Seg value={met} onChange={setMet} options={[{ k: "dt", l: "Doanh thu" }, { k: "hs", l: "Học sinh" }, { k: "ut", l: "Lấp đầy" }]} />
-            <Seg value={gr} onChange={setGr} options={[{ k: "d", l: "Ngày" }, { k: "w", l: "Tuần" }, { k: "m", l: "Tháng" }, { k: "q", l: "Quý" }]} />
             <select hidden={!searching && customSel !== null} className="h-7 rounded-md border border-input bg-card px-1.5 text-xs" value={fyV} onChange={(e) => setFy(+e.target.value)}>
               {fys.map((y) => (
                 <option key={y} value={y}>
@@ -381,7 +384,7 @@ export function TourInsights({ model, onGoCalendar, onPickDay, listHost, dayFocu
           <TrendChart range={!searching && customSel ? P0 : null} all={all} T={T} f={f} fy={fyV} gr={gr} met={met} cap={cap} cfg={cfg} today={today} focus={dayFocus ? [dayFocus, dayFocus] : chartFocus ? [chartFocus.a, chartFocus.b] : null} onPick={pickBucket} />
         </Panel>
         <Panel title="Học sinh theo hợp đồng và theo nghiệm thu" code="CH-B2B-06" className="flex h-full flex-col">
-          <CvaChart rows={T.filter((t) => dimOk(t, f))} fy={fyV} today={today} cfg={cfg} focus={dayFocus ? [dayFocus, dayFocus] : chartFocus ? [chartFocus.a, chartFocus.b] : null} onPick={pickBucket} />
+          <CvaChart rows={T.filter((t) => dimOk(t, f))} fy={fyV} gr={gr} range={!searching && customSel ? P0 : null} today={today} cfg={cfg} focus={dayFocus ? [dayFocus, dayFocus] : chartFocus ? [chartFocus.a, chartFocus.b] : null} onPick={pickBucket} />
         </Panel>
       </div>
 
@@ -604,9 +607,9 @@ function TrendChart({ range, all, T, f, fy, gr, met, cap, cfg, today, focus, onP
   );
 }
 
-function CvaChart({ rows, fy, today, cfg, focus, onPick }: { rows: B2BTour[]; fy: number; today: string; cfg: Cfg; focus: [string, string] | null; onPick: (b: { a: string; b: string; l: string }) => void }) {
-  const c = useMemo(() => cva(rows, fy), [rows, fy]);
-  const bk = useMemo(() => buckets(fy, "m"), [fy]);
+function CvaChart({ rows, fy, gr, range, today, cfg, focus, onPick }: { rows: B2BTour[]; fy: number; gr: Gran; range: [string, string] | null; today: string; cfg: Cfg; focus: [string, string] | null; onPick: (b: { a: string; b: string; l: string }) => void }) {
+  const c = useMemo(() => cva(rows, fy, gr, range), [rows, fy, gr, range]);
+  const bk = c.pts;
   const sel = focus ? bk.find((b) => b.a <= focus[0] && b.b >= focus[1])?.l : undefined;
   const miss = rows.filter((t) => statusOf(t, today, cfg) === "chont").length;
   if (!c.nT) return <p className="flex h-64 items-center justify-center text-sm text-muted-foreground">Chưa có tour nào có số điểm danh trong năm tài chính này.</p>;
@@ -614,9 +617,9 @@ function CvaChart({ rows, fy, today, cfg, focus, onPick }: { rows: B2BTour[]; fy
     <div>
       <div className="h-[280px]">
         <ResponsiveContainer width="100%" height="100%">
-          <BarChart data={c.pts} margin={{ top: 18, right: 8, left: 0, bottom: 0 }} barGap={3} barCategoryGap="14%" style={{ cursor: "pointer" }} onClick={(e) => { const l = (e as { activeLabel?: string } | null)?.activeLabel; const b = bk.find((x) => x.l === l); if (b) onPick({ a: b.a, b: b.b, l: b.l }); }}>
+          <BarChart data={c.pts} margin={{ top: 18, right: 8, left: 0, bottom: 0 }} barGap={gr === "d" ? 0 : 3} barCategoryGap="14%" style={{ cursor: "pointer" }} onClick={(e) => { const l = (e as { activeLabel?: string } | null)?.activeLabel; const b = bk.find((x) => x.l === l); if (b) onPick({ a: b.a, b: b.b, l: b.l }); }}>
             <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="var(--border)" />
-            <XAxis dataKey="l" {...axisProps} interval={0} />
+            <XAxis dataKey="l" {...axisProps} interval={gr === "d" ? Math.max(0, Math.ceil(c.pts.length / 12) - 1) : gr === "w" ? (c.pts.length > 14 ? 3 : 0) : 0} />
             <YAxis {...axisProps} width={44} tickFormatter={(v: number) => formatNumber(v)} />
             <Tooltip
               cursor={{ fill: "var(--secondary)" }}
@@ -637,13 +640,13 @@ function CvaChart({ rows, fy, today, cfg, focus, onPick }: { rows: B2BTour[]; fy
                 ) : null
               }
             />
-            <Bar dataKey="hc" name="SL HS hợp đồng" fill={C_PLAN} radius={[3, 3, 0, 0]} maxBarSize={28} isAnimationActive={false}>
+            <Bar dataKey="hc" name="SL HS hợp đồng" fill={C_PLAN} radius={0} maxBarSize={28} isAnimationActive={false}>
               {c.pts.map((x) => <Cell key={x.l} fillOpacity={sel && sel !== x.l ? 0.3 : 1} />)}
-              <LabelList dataKey="hc" position="top" fontSize={10} fill="var(--foreground)" formatter={(v: unknown) => (typeof v === "number" && v > 0 ? formatNumber(v) : "")} />
+              <LabelList dataKey="hc" position="top" fontSize={10} fill="var(--foreground)" formatter={(v: unknown) => (typeof v === "number" && v > 0 && c.pts.length <= 14 ? formatNumber(v) : "")} />
             </Bar>
-            <Bar dataKey="hn" name="SL HS nghiệm thu" fill={C_DONE} radius={[3, 3, 0, 0]} maxBarSize={28} isAnimationActive={false}>
+            <Bar dataKey="hn" name="SL HS nghiệm thu" fill={C_DONE} radius={0} maxBarSize={28} isAnimationActive={false}>
               {c.pts.map((x) => <Cell key={x.l} fillOpacity={sel && sel !== x.l ? 0.3 : 1} />)}
-              <LabelList dataKey="hn" position="top" fontSize={10} fill="var(--foreground)" formatter={(v: unknown) => (typeof v === "number" && v > 0 ? formatNumber(v) : "")} />
+              <LabelList dataKey="hn" position="top" fontSize={10} fill="var(--foreground)" formatter={(v: unknown) => (typeof v === "number" && v > 0 && c.pts.length <= 14 ? formatNumber(v) : "")} />
             </Bar>
             <Legend wrapperStyle={{ fontSize: 12 }} />
           </BarChart>

@@ -580,11 +580,11 @@ export function trend(rows: B2BTour[], fy: number, gr: Gran, cap: CapMap, cfg: C
   });
 }
 export type CvaPoint = { l: string; hc: number; hn: number };
-export function cva(rows: B2BTour[], fy: number): { pts: CvaPoint[]; nT: number; tt: number; hs: number } {
+export function cva(rows: B2BTour[], fy: number, gr: Gran = "m", range?: [string, string] | null): { pts: (CvaPoint & { a: string; b: string })[]; nT: number; tt: number; hs: number } {
   const T = rows.filter((t) => t.tt != null);
-  const pts = buckets(fy, "m").map((b) => {
+  const pts = (range ? bucketsIn(range, gr) : buckets(fy, gr)).map((b) => {
     const r = T.filter((t) => t.date! >= b.a && t.date! <= b.b);
-    return { l: b.l, hc: sum(r, (t) => t.hs), hn: sum(r, (t) => t.tt) };
+    return { l: b.l, a: b.a, b: b.b, hc: sum(r, (t) => t.hs), hn: sum(r, (t) => t.tt) };
   });
   return { pts, nT: T.length, tt: sum(T, (t) => t.tt), hs: sum(T, (t) => t.hs) };
 }
