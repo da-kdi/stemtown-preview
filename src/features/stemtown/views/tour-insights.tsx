@@ -394,6 +394,17 @@ export function TourInsights({ model, onGoCalendar, onPickDay, listHost, dayFocu
           <span className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">Xem theo</span>
           <Seg value={gr} onChange={setGr} options={[{ k: "d", l: "Ngày" }, { k: "w", l: "Tuần" }, { k: "m", l: "Tháng" }, { k: "q", l: "Quý" }]} />
         </div>
+        {(searching || customSel === null) && (
+          <Field label="Năm tài chính">
+            <select className={sel} value={fyV} onChange={(e) => setFy(+e.target.value)}>
+              {fys.map((y) => (
+                <option key={y} value={y}>
+                  NTC {String(y).slice(2)}-{String(y + 1).slice(2)}
+                </option>
+              ))}
+            </select>
+          </Field>
+        )}
         <Field label="Sale">
           <select className={sel} value={f.sale} onChange={(e) => setF((s) => ({ ...s, sale: e.target.value }))}>
             <option value="">Tất cả</option>
@@ -455,8 +466,8 @@ export function TourInsights({ model, onGoCalendar, onPickDay, listHost, dayFocu
         ))}
       </div>
 
-      {/* Hàng 1: xu hướng */}
-      <div className="grid items-stretch gap-2.5 [&>*]:min-w-0">
+      {/* 2 hàng x 2 cột vừa một màn hình: [Xu hướng | Cơ cấu tour] / [Top trường | Theo Sale] */}
+      <div className="grid items-stretch gap-2.5 xl:grid-cols-2 [&>*]:min-w-0">
         <Panel
           title={`Xu hướng theo ${{ d: "ngày", w: "tuần", m: "tháng", q: "quý" }[gr]}`}
           code="CH-B2B-01"
@@ -464,31 +475,12 @@ export function TourInsights({ model, onGoCalendar, onPickDay, listHost, dayFocu
           action={
             <div className="flex flex-wrap items-center gap-2">
               <Seg value={met} onChange={setMet} options={[{ k: "dt", l: "Doanh thu" }, { k: "hs", l: "Học sinh" }, { k: "ut", l: "Lấp đầy" }]} />
-              <select hidden={!searching && customSel !== null} className="h-7 rounded-md border border-input bg-card px-1.5 text-xs" value={fyV} onChange={(e) => setFy(+e.target.value)}>
-                {fys.map((y) => (
-                  <option key={y} value={y}>
-                    NTC {String(y).slice(2)}-{String(y + 1).slice(2)}
-                  </option>
-                ))}
-              </select>
             </div>
           }
         >
           <TrendChart range={!searching && customSel ? P0 : null} all={all} T={T} f={f} fy={fyV} gr={gr} met={met} cap={cap} cfg={cfg} today={today} focus={dayFocus ? [dayFocus, dayFocus] : chartFocus ? [chartFocus.a, chartFocus.b] : null} onPick={pickBucket} />
         </Panel>
-      </div>
-
-      {/* Hàng 2: [Cơ cấu tour + Theo Sale] | Top trường (kèm số lần hợp tác; heatmap thu gọn) */}
-      <div className="grid items-stretch gap-2.5 xl:grid-cols-2 [&>*]:min-w-0">
-        {/* Cột trái cao bằng cột phải; bảng Theo Sale cuộn trong khung */}
-        <div className="relative min-h-[520px] min-w-0">
-          <div className="flex flex-col gap-2.5 xl:absolute xl:inset-0">
-            <StructPanel rows={rows} f={f} setFilter={setFilter} />
-            <Panel title="Theo Sale" className="flex min-h-[150px] flex-1 flex-col overflow-hidden">
-              <SaleTable rows={rows} today={today} cfg={cfg} selected={f.sale} onPick={(v) => setFilter("sale", v)} />
-            </Panel>
-          </div>
-        </div>
+        <StructPanel rows={rows} f={f} setFilter={setFilter} />
         <Panel
           title="Trường / đơn vị có doanh thu dự kiến cao nhất"
           code="CH-B2B-04"
@@ -507,6 +499,9 @@ export function TourInsights({ model, onGoCalendar, onPickDay, listHost, dayFocu
               <CoopHeat rows={T.filter((t) => inP(t, P) && dimOk(t, { ...f, school: "" }))} gr={hg} n={10} selected={f.school} onPick={(v) => setFilter("school", v)} />
             </div>
           </details>
+        </Panel>
+        <Panel title="Theo Sale" className="flex h-full flex-col overflow-hidden">
+          <SaleTable rows={rows} today={today} cfg={cfg} selected={f.sale} onPick={(v) => setFilter("sale", v)} />
         </Panel>
       </div>
 
@@ -657,7 +652,7 @@ function TrendChart({ range, all, T, f, fy, gr, met, cap, cfg, today, focus, onP
         ))}
         <span className="text-muted-foreground">{met === "ut" ? "Không lọc theo Sale / cấp học vì sức chứa dùng chung." : met === "hs" ? `Điểm danh chỉ có từ ${dmy(cfg.track)}` : ""}</span>
       </div>
-      <div className="h-[340px]">
+      <div className="h-[230px]">
         <ResponsiveContainer width="100%" height="100%">
           <LineChart data={data} margin={{ top: 20, right: 16, left: 0, bottom: 0 }} style={{ cursor: "pointer" }} onClick={(e) => { const p = (e as { activePayload?: { payload: { a: string; b: string; l: string } }[] } | null)?.activePayload?.[0]?.payload; if (p) onPick({ a: p.a, b: p.b, l: p.l }); }}>
             <CartesianGrid vertical={false} stroke="var(--border)" />
@@ -711,7 +706,7 @@ function StructPanel({ rows, f, setFilter }: { rows: B2BTour[]; f: Filters; setF
     <Panel
       title="Cơ cấu tour"
       code="CH-B2B-02/03/05"
-      className="flex shrink-0 flex-col"
+      className="flex h-full flex-col"
       action={
         <div className="flex flex-wrap gap-2">
           <Seg value={dim} onChange={setDim} options={[{ k: "lv", l: "Cấp học" }, { k: "seg", l: "Mức giá vé" }]} />
@@ -731,9 +726,9 @@ function SchoolTable({ rows, top, selected, onPick }: { rows: B2BTour[]; top: nu
   if (!L.length) return <p className="py-8 text-center text-sm text-muted-foreground">Không có dữ liệu phù hợp với bộ lọc hiện tại.</p>;
   const mx = Math.max(...L.map((s) => s.dk), 1);
   return (
-    <div className="overflow-auto">
+    <div className="max-h-[236px] overflow-auto">
       <table className="w-full text-xs">
-        <thead>
+        <thead className="sticky top-0 bg-card">
           <tr className="border-b border-border text-left text-muted-foreground">
             <th className="px-2 py-1.5">Trường / đơn vị</th>
             {["Lần hợp tác", "Số tour", "HS"].map((h) => (
@@ -767,7 +762,7 @@ function SaleTable({ rows, today, cfg, selected, onPick }: { rows: B2BTour[]; to
   const L = useMemo(() => bySale(rows, today, cfg), [rows, today, cfg]);
   if (!L.length) return <p className="py-8 text-center text-sm text-muted-foreground">Không có dữ liệu phù hợp với bộ lọc hiện tại.</p>;
   return (
-    <div className="min-h-0 flex-1 overflow-auto">
+    <div className="max-h-[236px] min-h-0 flex-1 overflow-auto">
       <table className="w-full text-xs">
         <thead className="sticky top-0 bg-card">
           <tr className="border-b border-border text-left text-muted-foreground">
