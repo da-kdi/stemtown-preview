@@ -879,7 +879,7 @@ export function CostStructurePage() {
               max={1.5}
               mark={1}
               text={pct(kpi.pct_th)}
-              lines={[{ label: "% thực hiện KH" }, { label: "Vạch = 100% KH" }, { label: kpi.pct_th != null && kpi.pct_th > 1 ? "Vượt KH" : "Trong KH", strong: true }]}
+              lines={[{ label: "% thực hiện KH" }, { label: kpi.pct_th != null && kpi.pct_th > 1 ? "Vượt KH" : "Trong KH", strong: true }]}
             />
           }
           subMetrics={[
@@ -921,7 +921,7 @@ export function CostStructurePage() {
               max={1.5}
               mark={1}
               text={kpiBien?.vsFlex == null ? "—" : pct(1 + kpiBien.vsFlex)}
-              lines={[{ label: "TT so KH linh hoạt" }, { label: "Vạch = 100% KH" }, { label: kpiBien?.vsFlex != null && kpiBien.vsFlex > 0 ? "Vượt KH" : "Trong KH", strong: true }]}
+              lines={[{ label: "TT so KH linh hoạt" }, { label: kpiBien?.vsFlex != null && kpiBien.vsFlex > 0 ? "Vượt KH" : "Trong KH", strong: true }]}
             />
           }
           subMetrics={[
@@ -944,7 +944,7 @@ export function CostStructurePage() {
               max={Math.max(0.01, (kpi.ty_le_kh ?? kpi.ty_le ?? 0.5) * 1.5, (kpi.ty_le ?? 0) * 1.1)}
               mark={kpi.ty_le_kh}
               text={pct(kpi.ty_le)}
-              lines={[{ label: "CP / DT thực tế" }, { label: `Vạch = KH ${pct(kpi.ty_le_kh)}` }, { label: kpi.ty_le != null && kpi.ty_le_kh != null && kpi.ty_le > kpi.ty_le_kh ? "Cao hơn KH" : "Trong KH", strong: true }]}
+              lines={[{ label: "CP / DT thực tế" }, { label: kpi.ty_le != null && kpi.ty_le_kh != null && kpi.ty_le > kpi.ty_le_kh ? "Cao hơn KH" : "Trong KH", strong: true }]}
             />
           }
           subMetrics={[
