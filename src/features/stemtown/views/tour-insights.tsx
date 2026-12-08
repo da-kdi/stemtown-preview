@@ -370,7 +370,7 @@ export function TourInsights({ model, onGoCalendar, onPickDay, listHost, dayFocu
           <div className="mb-2 flex flex-wrap items-center gap-2">
             <Seg value={met} onChange={setMet} options={[{ k: "dt", l: "Doanh thu" }, { k: "hs", l: "Học sinh" }, { k: "ut", l: "Lấp đầy" }]} />
             <Seg value={gr} onChange={setGr} options={[{ k: "d", l: "Ngày" }, { k: "w", l: "Tuần" }, { k: "m", l: "Tháng" }, { k: "q", l: "Quý" }]} />
-            <select className="h-7 rounded-md border border-input bg-card px-1.5 text-xs" value={fyV} onChange={(e) => setFy(+e.target.value)}>
+            <select hidden={!searching && customSel !== null} className="h-7 rounded-md border border-input bg-card px-1.5 text-xs" value={fyV} onChange={(e) => setFy(+e.target.value)}>
               {fys.map((y) => (
                 <option key={y} value={y}>
                   NTC {String(y).slice(2)}-{String(y + 1).slice(2)}
@@ -378,7 +378,7 @@ export function TourInsights({ model, onGoCalendar, onPickDay, listHost, dayFocu
               ))}
             </select>
           </div>
-          <TrendChart all={all} T={T} f={f} fy={fyV} gr={gr} met={met} cap={cap} cfg={cfg} today={today} focus={dayFocus ? [dayFocus, dayFocus] : chartFocus ? [chartFocus.a, chartFocus.b] : null} onPick={pickBucket} />
+          <TrendChart range={!searching && customSel ? P0 : null} all={all} T={T} f={f} fy={fyV} gr={gr} met={met} cap={cap} cfg={cfg} today={today} focus={dayFocus ? [dayFocus, dayFocus] : chartFocus ? [chartFocus.a, chartFocus.b] : null} onPick={pickBucket} />
         </Panel>
         <Panel title="Học sinh theo hợp đồng và theo nghiệm thu" code="CH-B2B-06" className="flex h-full flex-col">
           <CvaChart rows={T.filter((t) => dimOk(t, f))} fy={fyV} today={today} cfg={cfg} focus={dayFocus ? [dayFocus, dayFocus] : chartFocus ? [chartFocus.a, chartFocus.b] : null} onPick={pickBucket} />
@@ -537,9 +537,9 @@ function KpiRow({ k, kp, cs, rows, lbPrev, cfg, today }: { k: Kpi; kp: Kpi; cs: 
 
 /* ------------------------------ biểu đồ ------------------------------ */
 
-function TrendChart({ all, T, f, fy, gr, met, cap, cfg, today, focus, onPick }: { all: B2BTour[]; T: B2BTour[]; f: Filters; fy: number; gr: Gran; met: "dt" | "hs" | "ut"; cap: CapMap; cfg: Cfg; today: string; focus: [string, string] | null; onPick: (b: { a: string; b: string; l: string }) => void }) {
+function TrendChart({ range, all, T, f, fy, gr, met, cap, cfg, today, focus, onPick }: { all: B2BTour[]; T: B2BTour[]; f: Filters; fy: number; range: [string, string] | null; gr: Gran; met: "dt" | "hs" | "ut"; cap: CapMap; cfg: Cfg; today: string; focus: [string, string] | null; onPick: (b: { a: string; b: string; l: string }) => void }) {
   void all;
-  const pts = useMemo(() => trend(T.filter((t) => dimOk(t, f)), fy, gr, cap, cfg, today), [T, f, fy, gr, cap, cfg, today]);
+  const pts = useMemo(() => trend(T.filter((t) => dimOk(t, f)), fy, gr, cap, cfg, today, range), [T, f, fy, gr, cap, cfg, today, range]);
   const series =
     met === "dt"
       ? [{ k: "dk", name: "Doanh thu dự kiến", color: C_PLAN }, { k: "nt", name: "Doanh thu nghiệm thu", color: C_DONE }]
@@ -568,7 +568,7 @@ function TrendChart({ all, T, f, fy, gr, met, cap, cfg, today, focus, onPick }: 
         <ResponsiveContainer width="100%" height="100%">
           <LineChart data={data} margin={{ top: 20, right: 16, left: 0, bottom: 0 }} style={{ cursor: "pointer" }} onClick={(e) => { const p = (e as { activePayload?: { payload: { a: string; b: string; l: string } }[] } | null)?.activePayload?.[0]?.payload; if (p) onPick({ a: p.a, b: p.b, l: p.l }); }}>
             <CartesianGrid vertical={false} stroke="var(--border)" />
-            <XAxis dataKey="l" {...axisProps} interval={gr === "d" ? 20 : gr === "w" ? 3 : 0} />
+            <XAxis dataKey="l" {...axisProps} interval={gr === "d" ? Math.max(0, Math.ceil(pts.length / 12) - 1) : gr === "w" ? (pts.length > 14 ? 3 : 0) : 0} />
             <YAxis {...axisProps} width={50} tickFormatter={ax} />
             {cut && <ReferenceLine x={cut} stroke="#C5CBD3" label={{ value: "hôm nay", fontSize: 10, fill: "var(--muted-foreground)", position: "insideTopRight" }} />}
             <Tooltip
@@ -591,8 +591,8 @@ function TrendChart({ all, T, f, fy, gr, met, cap, cfg, today, focus, onPick }: 
             />
             {sel && <ReferenceLine x={sel.l} stroke="#2C8FF9" strokeWidth={14} strokeOpacity={0.15} />}
             {series.map((s) => (
-              <Line key={s.k} dataKey={s.k} stroke={s.color} strokeWidth={2} dot={gr !== "w" && gr !== "d"} connectNulls={false} isAnimationActive={false}>
-                {gr !== "w" && gr !== "d" && (
+              <Line key={s.k} dataKey={s.k} stroke={s.color} strokeWidth={2} dot={pts.length <= 40 && gr !== "w"} connectNulls={false} isAnimationActive={false}>
+                {pts.length <= 14 && (
                   <LabelList dataKey={s.k} position={s.k === "nt" || s.k === "tt" ? "bottom" : "top"} offset={6} fontSize={10} fill="var(--foreground)" formatter={(v: unknown) => (typeof v === "number" && v > 0 ? lab(v) : "")} />
                 )}
               </Line>

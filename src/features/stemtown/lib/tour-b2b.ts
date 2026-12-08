@@ -564,9 +564,15 @@ export function buckets(fy: number, gr: Gran): Bucket[] {
   }
   return out;
 }
+/** Các kỳ (ngày/tuần/tháng/quý) giao với khoảng ngày đang lọc, có thể trải nhiều năm tài chính. */
+export function bucketsIn(range: [string, string], gr: Gran): Bucket[] {
+  const out: Bucket[] = [];
+  for (let y = fyOf(range[0]); y <= fyOf(range[1]); y++) out.push(...buckets(y, gr));
+  return out.filter((b) => b.b >= range[0] && b.a <= range[1]);
+}
 export type TrendPoint = Bucket & { dk: number; nt: number | null; hs: number; tt: number | null; ut: number | null; n: number };
-export function trend(rows: B2BTour[], fy: number, gr: Gran, cap: CapMap, cfg: Cfg, today: string): TrendPoint[] {
-  return buckets(fy, gr).map((b) => {
+export function trend(rows: B2BTour[], fy: number, gr: Gran, cap: CapMap, cfg: Cfg, today: string, range?: [string, string] | null): TrendPoint[] {
+  return (range ? bucketsIn(range, gr) : buckets(fy, gr)).map((b) => {
     const r = rows.filter((t) => t.date && t.date >= b.a && t.date <= b.b);
     const nt = r.filter((t) => t.tt != null);
     const past = b.a <= today && b.b >= cfg.track;
