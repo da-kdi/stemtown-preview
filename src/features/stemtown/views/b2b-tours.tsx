@@ -891,7 +891,8 @@ function TourSchedule({
   const [selId, setSelId] = useState<number | null>(null);
   const [detailOpen, setDetailOpen] = useState(true);
   const [scope, setScope] = useState<"week" | "month" | "all">("all");
-  const [hmMetric, setHmMetric] = useState<HeatMetric>("hs");
+  /** Heatmap cố định theo số học sinh xếp trên sức chứa (capacity). */
+  const hmMetric: HeatMetric = "hs";
   const [q, setQ] = useState("");
   const [onlyTT, setOnlyTT] = useState(false);
 
@@ -1176,18 +1177,6 @@ function TourSchedule({
                   </button>
                 );
               })}
-            </div>
-            <div className="inline-flex items-center gap-1 rounded-lg border border-border bg-card p-1">
-              {HEAT_METRICS.map((m) => (
-                <button
-                  key={m.key}
-                  type="button"
-                  onClick={() => setHmMetric(m.key)}
-                  className={cn("rounded-md px-2.5 py-1 text-xs font-medium transition-colors", hmMetric === m.key ? "bg-secondary text-secondary-foreground" : "text-muted-foreground hover:bg-secondary/60")}
-                >
-                  {m.label}
-                </button>
-              ))}
             </div>
             <div className="inline-flex items-center gap-1 rounded-lg border border-border bg-card p-1" role="tablist" aria-label="Chế độ xem">
               {(
