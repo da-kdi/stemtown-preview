@@ -276,7 +276,7 @@ export function TourInsights({ model, onGoCalendar, onPickDay, listHost, dayFocu
   const [fy, setFy] = useState<number | null>(null);
   const [met, setMet] = useState<"dt" | "hs" | "ut">("dt");
   const [gr, setGr] = useState<Gran>("m");
-  const [top, setTop] = useState<10 | 20>(10);
+  const [top, setTop] = useState<10 | 20>(20);
   const [hg, setHg] = useState<CoopGran>("y");
   const [hn, setHn] = useState<20 | 0>(20);
   const [tab, setTab] = useState<ListTab>("up");
@@ -474,9 +474,14 @@ export function TourInsights({ model, onGoCalendar, onPickDay, listHost, dayFocu
         </Panel>
       </div>
 
-      {/* Hàng 2: cơ cấu tour + Top trường (kèm số lần hợp tác; heatmap thu gọn) */}
+      {/* Hàng 2: [Cơ cấu tour + Theo Sale] | Top trường (kèm số lần hợp tác; heatmap thu gọn) */}
       <div className="grid items-stretch gap-2.5 xl:grid-cols-2 [&>*]:min-w-0">
-        <StructPanel rows={rows} f={f} setFilter={setFilter} />
+        <div className="flex min-w-0 flex-col gap-2.5">
+          <StructPanel rows={rows} f={f} setFilter={setFilter} />
+          <Panel title="Theo Sale" className="flex min-h-[150px] flex-1 flex-col overflow-hidden">
+            <SaleTable rows={rows} today={today} cfg={cfg} selected={f.sale} onPick={(v) => setFilter("sale", v)} />
+          </Panel>
+        </div>
         <Panel
           title="Trường / đơn vị có doanh thu dự kiến cao nhất"
           code="CH-B2B-04"
@@ -498,11 +503,6 @@ export function TourInsights({ model, onGoCalendar, onPickDay, listHost, dayFocu
           </details>
         </Panel>
       </div>
-
-      {/* Hàng 3: Theo Sale */}
-      <Panel title="Theo Sale" className="flex max-h-[360px] min-h-[150px] flex-col overflow-hidden">
-        <SaleTable rows={rows} today={today} cfg={cfg} selected={f.sale} onPick={(v) => setFilter("sale", v)} />
-      </Panel>
 
         </>
       )}
@@ -746,7 +746,7 @@ function StructPanel({ rows, f, setFilter }: { rows: B2BTour[]; f: Filters; setF
     <Panel
       title="Cơ cấu tour"
       code="CH-B2B-02/03/05"
-      className="flex h-full flex-col"
+      className="flex shrink-0 flex-col"
       action={
         <div className="flex flex-wrap gap-2">
           <Seg value={dim} onChange={setDim} options={[{ k: "lv", l: "Cấp học" }, { k: "seg", l: "Mức giá vé" }]} />
@@ -774,7 +774,7 @@ function SchoolTable({ rows, top, selected, onPick }: { rows: B2BTour[]; top: nu
             {["Lần hợp tác", "Số tour", "HS"].map((h) => (
               <th key={h} className="whitespace-nowrap px-2 py-1.5 text-right">{h}</th>
             ))}
-            <th className="w-[30%] px-2 py-1.5">DT dự kiến</th>
+            <th className="w-[30%] py-1.5 pl-4 pr-2">DT dự kiến</th>
           </tr>
         </thead>
         <tbody>
@@ -784,7 +784,7 @@ function SchoolTable({ rows, top, selected, onPick }: { rows: B2BTour[]; top: nu
               <td className="px-2 py-1.5 text-right tabular-nums">{times.get(s.key) ?? 0}</td>
               <td className="px-2 py-1.5 text-right tabular-nums">{s.n}</td>
               <td className="px-2 py-1.5 text-right tabular-nums">{formatNumber(s.hs)}</td>
-              <td className="px-2 py-1.5">
+              <td className="py-1.5 pl-4 pr-2">
                 <div className="flex items-center gap-2">
                   <div className="h-3 flex-1 bg-secondary"><div className="h-full" style={{ width: `${(s.dk / mx) * 100}%`, background: "#2C8FF9" }} /></div>
                   <span className="w-16 shrink-0 text-right tabular-nums font-medium">{money(s.dk)}</span>
