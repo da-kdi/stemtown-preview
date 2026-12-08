@@ -531,7 +531,7 @@ export function bySale(rows: B2BTour[], today: string, cfg: Cfg): SaleRow[] {
 }
 
 /* ---------- xu hướng theo năm tài chính ---------- */
-export type Gran = "w" | "m" | "q";
+export type Gran = "d" | "w" | "m" | "q";
 export type Bucket = { a: string; b: string; l: string };
 export function buckets(fy: number, gr: Gran): Bucket[] {
   const out: Bucket[] = [];
@@ -546,6 +546,13 @@ export function buckets(fy: number, gr: Gran): Bucket[] {
       const y = fy + Math.floor(m0 / 12);
       const m1 = (m0 % 12) + 1;
       out.push({ a: mkDate(y, m1, 1), b: lastDay(y, m1), l: `T${m1}` });
+    }
+  } else if (gr === "d") {
+    let a = `${fy}-07-01`;
+    const end = `${fy + 1}-06-30`;
+    while (a <= end) {
+      out.push({ a, b: a, l: dmShort(a) });
+      a = addDays(a, 1);
     }
   } else {
     let a = mondayOf(`${fy}-07-01`);
