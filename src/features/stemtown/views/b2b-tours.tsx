@@ -121,16 +121,13 @@ export function TourSection({
 
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const allItems = useMemo(() => enrichTours(tourRows, today), [version, today]);
-  /** Lịch chỉ giữ tour đã Done hoặc chưa tới hạn. Tour quá ngày mà chưa đi (chưa Done) bị loại, không list vào lịch. */
   const linkedItems = useMemo(
     () => (linkIds ? allItems.filter((r) => linkIds.has(customerOf(r).id)) : allItems),
     [allItems, linkIds],
   );
   const items = linkedItems;
-  const scheduleItems = useMemo(
-    () => linkedItems.filter((r) => r.status === "Done" || (r.date ? r.date >= today : r.month >= today.slice(0, 7))),
-    [linkedItems, today],
-  );
+  /** Lịch hiển thị MỌI tour đã có trong file (kể cả tour đã qua ngày mà chưa cập nhật tiến độ) — cùng nguồn với thanh công suất. */
+  const scheduleItems = linkedItems;
 
   /** Mô hình v2 (quy tắc + chỉ số) dựng từ CÙNG bản ghi thô với lịch cũ — một nguồn dữ liệu duy nhất. */
   const model = useMemo<B2BModel>(() => {
@@ -1221,12 +1218,13 @@ function TourSchedule({
             </div>
             <div className="space-y-1.5 text-[11px] text-muted-foreground">
               <p className="text-[11px] font-semibold uppercase tracking-wide text-foreground">Chú thích</p>
-              <div className="flex items-center gap-1.5">
-                <i className="size-2 rounded-full bg-[#2e9e5b]" /> Còn 2 buổi
-                <i className="ml-1 size-2 rounded-full" style={{ background: WARN }} /> Còn 1 buổi
-                <i className="ml-1 size-2 rounded-full bg-destructive" /> Full
+              <p>Chấm màu trên ô ngày cho biết chỗ còn trống theo buổi (sáng, chiều):</p>
+              <div className="space-y-1">
+                <div className="flex items-center gap-1.5"><i className="size-2 shrink-0 rounded-full bg-[#2e9e5b]" /> Còn chỗ cả 2 buổi</div>
+                <div className="flex items-center gap-1.5"><i className="size-2 shrink-0 rounded-full" style={{ background: WARN }} /> 1 buổi đã đầy, còn 1 buổi</div>
+                <div className="flex items-center gap-1.5"><i className="size-2 shrink-0 rounded-full bg-destructive" /> Đầy cả 2 buổi</div>
               </div>
-              <div className="font-semibold text-destructive">CN / Lễ</div>
+              <p>Lịch nhỏ: ngày càng đậm càng nhiều HS. Số đỏ là Chủ nhật hoặc ngày lễ.</p>
             </div>
             {monthHolidays(miniMonth).length > 0 && (
               <p className="text-[11px] text-muted-foreground">
