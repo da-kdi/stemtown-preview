@@ -102,6 +102,7 @@ function HBars({
   selected,
   color = C_PLAN,
   labelW = "38%",
+  fill = false,
 }: {
   items: { key: string; label: string; v: number; color?: string; tip: string }[];
   fmt: (v: number) => string;
@@ -109,11 +110,13 @@ function HBars({
   selected?: string;
   color?: string;
   labelW?: string;
+  /** Dãn đều các dòng theo chiều cao khung (tránh khoảng trắng bên dưới). */
+  fill?: boolean;
 }) {
   const mx = Math.max(1, ...items.map((i) => i.v));
   if (!items.length) return <p className="py-8 text-center text-sm text-muted-foreground">Không có dữ liệu phù hợp với bộ lọc hiện tại.</p>;
   return (
-    <div className="flex flex-col gap-0">
+    <div className={cn("flex flex-col gap-0", fill && "flex-1 justify-around")}>
       {items.map((it) => (
         <button
           key={it.key}
@@ -714,7 +717,7 @@ function StructPanel({ rows, f, setFilter }: { rows: B2BTour[]; f: Filters; setF
         </div>
       }
     >
-      <HBars items={items} fmt={fmt} labelW="112px" onPick={(k) => setFilter(dim === "lv" ? "level" : "seg", k)} selected={dim === "lv" ? f.level : f.seg} />
+      <HBars items={items} fmt={fmt} labelW="112px" fill onPick={(k) => setFilter(dim === "lv" ? "level" : "seg", k)} selected={dim === "lv" ? f.level : f.seg} />
       {dim === "seg" && sg.free > 0 && sg.list.length > 0 && <p className="mt-2 text-xs text-muted-foreground">{sg.free} tour miễn phí không xếp mức giá.</p>}
     </Panel>
   );
@@ -762,10 +765,11 @@ function SaleTable({ rows, today, cfg, selected, onPick }: { rows: B2BTour[]; to
   const L = useMemo(() => bySale(rows, today, cfg), [rows, today, cfg]);
   if (!L.length) return <p className="py-8 text-center text-sm text-muted-foreground">Không có dữ liệu phù hợp với bộ lọc hiện tại.</p>;
   return (
-    <div className="max-h-[236px] min-h-0 flex-1 overflow-auto">
-      <table className="w-full text-xs">
+    <div className="relative min-h-[236px] flex-1">
+      <div className="absolute inset-0 overflow-auto">
+      <table className="h-full w-full text-xs">
         <thead className="sticky top-0 bg-card">
-          <tr className="border-b border-border text-left text-muted-foreground">
+          <tr className="h-8 border-b border-border text-left text-muted-foreground">
             <th className="px-2 py-1.5">Sale</th>
             {["Tour", "HS", "DT dự kiến", "DT nghiệm thu"].map((h) => (
               <th key={h} className="whitespace-nowrap px-2 py-1.5 text-right">{h}</th>
@@ -784,6 +788,7 @@ function SaleTable({ rows, today, cfg, selected, onPick }: { rows: B2BTour[]; to
           ))}
         </tbody>
       </table>
+      </div>
     </div>
   );
 }
