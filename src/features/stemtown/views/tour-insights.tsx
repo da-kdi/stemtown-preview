@@ -872,6 +872,20 @@ export function TourChips({ t }: { t: B2BTour }) {
   );
 }
 
+/** Dãy số trang gọn: 1 2 3 4 5 … 8 */
+function pageList(cur: number, total: number): (number | "…")[] {
+  if (total <= 7) return Array.from({ length: total }, (_, k) => k + 1);
+  const c = cur + 1;
+  const set = new Set([1, total, c - 1, c, c + 1, ...(c <= 3 ? [2, 3, 4, 5] : []), ...(c >= total - 2 ? [total - 4, total - 3, total - 2, total - 1] : [])]);
+  const a = [...set].filter((n) => n >= 1 && n <= total).sort((x, y) => x - y);
+  const out: (number | "…")[] = [];
+  a.forEach((n, k) => {
+    if (k && n - (a[k - 1] as number) > 1) out.push("…");
+    out.push(n);
+  });
+  return out;
+}
+
 function TourList({
   all,
   f,
@@ -944,7 +958,7 @@ function TourList({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [S, tab, s.k, s.d]);
 
-  const PS = 40;
+  const [PS, setPS] = useState(20);
   const pages = Math.max(1, Math.ceil(list.length / PS));
   const pg = Math.min(page, pages - 1);
   const slice = list.slice(pg * PS, pg * PS + PS);
@@ -981,9 +995,9 @@ function TourList({
           </button>
         ))}
       </div>
-      <div className="overflow-x-auto">
+      <div className="max-h-[520px] overflow-auto">
         <table className="w-full text-xs">
-          <thead>
+          <thead className="sticky top-0 z-10 bg-card shadow-[0_1px_0_var(--border)]">
             <tr className="border-b border-border text-muted-foreground">
               {COLS.map((c) => (
                 <th key={c.k} onClick={() => { setSort({ k: c.k, d: s.k === c.k ? ((-s.d) as 1 | -1) : 1 }); }} className={cn("cursor-pointer whitespace-nowrap px-2 py-1.5 font-bold hover:text-[var(--brand-dark)]", c.r ? "text-right" : "text-left")}>
@@ -1049,17 +1063,30 @@ function TourList({
           </tbody>
         </table>
       </div>
-      <div className="mt-2 flex items-center justify-end gap-2 text-xs text-muted-foreground">
-        {pages > 1 ? (
-          <>
-            <span>
-              {pg * PS + 1}–{Math.min(list.length, (pg + 1) * PS)} / {list.length} tour
-            </span>
-            <button type="button" disabled={!pg} onClick={() => setPage(pg - 1)} className="rounded-md border border-input px-2.5 py-1 font-semibold enabled:hover:bg-secondary disabled:opacity-40">Trước</button>
-            <button type="button" disabled={pg >= pages - 1} onClick={() => setPage(pg + 1)} className="rounded-md border border-input px-2.5 py-1 font-semibold enabled:hover:bg-secondary disabled:opacity-40">Sau</button>
-          </>
-        ) : (
-          <span>{list.length} tour</span>
+      <div className="mt-3 flex flex-wrap items-center justify-between gap-x-6 gap-y-2 border-t border-border pt-3 text-xs text-muted-foreground">
+        <span>{list.length ? `Từ ${pg * PS + 1} đến ${Math.min(list.length, (pg + 1) * PS)} trên tổng ${list.length}` : "Không có dòng nào"}</span>
+        <label className="inline-flex items-center gap-2">
+          Hiển thị
+          <select value={PS} onChange={(e) => { setPS(Number(e.target.value)); setPage(0); }} className="h-8 rounded-md border border-input bg-card px-2 text-xs text-foreground outline-none focus:border-ring">
+            {[20, 50, 100].map((n) => (
+              <option key={n} value={n}>{n}</option>
+            ))}
+          </select>
+          Kết quả
+        </label>
+        {pages > 1 && (
+          <nav className="flex items-center gap-1" aria-label="Phân trang">
+            {pageList(pg, pages).map((n, k) =>
+              n === "…" ? (
+                <span key={`e${k}`} className="px-1.5">…</span>
+              ) : (
+                <button key={n} type="button" onClick={() => setPage(n - 1)} aria-current={n - 1 === pg ? "page" : undefined} className={cn("size-7 rounded-full text-xs font-semibold", n - 1 === pg ? "bg-[var(--brand,#2C8FF9)] text-white" : "text-foreground hover:bg-secondary")}>
+                  {n}
+                </button>
+              ),
+            )}
+            <button type="button" aria-label="Trang sau" disabled={pg >= pages - 1} onClick={() => setPage(pg + 1)} className="size-7 rounded-full text-base enabled:hover:bg-secondary disabled:opacity-30">›</button>
+          </nav>
         )}
       </div>
     </Panel>
