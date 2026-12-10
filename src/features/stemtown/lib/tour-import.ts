@@ -1,4 +1,5 @@
 import { TOUR_COLUMNS, tourSampleRaw } from "@/features/stemtown/lib/dashboard-data";
+import { adaptWorkbook } from "@/features/stemtown/lib/tour-b2b-import";
 
 const STORAGE_KEY = "stemtown.b2b.tours.imported";
 
@@ -73,7 +74,6 @@ export async function parseTourFile(file: File): Promise<ImportResult> {
   let rows: Record<string, unknown>[];
 
   if (/\.xlsx?$/i.test(file.name)) {
-    const { adaptWorkbook } = await import("@/features/stemtown/lib/tour-b2b-import");
     rows = adaptWorkbook(await file.arrayBuffer());
     return { rows, missing: [] };
   }
