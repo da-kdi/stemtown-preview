@@ -1,10 +1,24 @@
 import { useCan } from "@/features/stemtown/lib/access";
 import { ArrowDownUp, Columns3, Download, Filter, Search } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 
 import type { Column } from "@/features/stemtown/components/fact-table";
 import { formatNumber } from "@/features/stemtown/lib/format";
 import { cn } from "@/lib/utils";
+
+/** Dãy số trang gọn: 1 2 3 4 5 … 8 */
+function pageList(cur: number, total: number): (number | "…")[] {
+  if (total <= 7) return Array.from({ length: total }, (_, k) => k + 1);
+  const c = cur + 1;
+  const set = new Set([1, total, c - 1, c, c + 1, ...(c <= 3 ? [2, 3, 4, 5] : []), ...(c >= total - 2 ? [total - 4, total - 3, total - 2, total - 1] : [])]);
+  const a = [...set].filter((n) => n >= 1 && n <= total).sort((x, y) => x - y);
+  const out: (number | "…")[] = [];
+  a.forEach((n, k) => {
+    if (k && n - (a[k - 1] as number) > 1) out.push("…");
+    out.push(n);
+  });
+  return out;
+}
 
 const parseNum = (v: string) => {
   const n = Number(v.replace(/[^\d,-]/g, "").replace(/,/g, "."));
@@ -30,7 +44,8 @@ export function DataTableView<T>({
   const [search, setSearch] = useState("");
   const [colFilters, setColFilters] = useState<Record<string, string>>({});
   const [sort, setSort] = useState<{ key: string; dir: "asc" | "desc" } | null>(null);
-  const [limit, setLimit] = useState(pageSize);
+  const [ps, setPS] = useState(pageSize <= 20 ? 20 : pageSize <= 50 ? 50 : 100);
+  const [page, setPage] = useState(0);
 
   const cols = useMemo(() => columns.filter((c) => visible.includes(c.key)), [columns, visible]);
 
@@ -85,6 +100,10 @@ export function DataTableView<T>({
 
   const toggleSort = (key: string) =>
     setSort((s) => (s?.key === key ? (s.dir === "asc" ? { key, dir: "desc" } : null) : { key, dir: "asc" }));
+
+  const pages = Math.max(1, Math.ceil(sorted.length / ps));
+  const pg = Math.min(page, pages - 1);
+  useEffect(() => setPage(0), [search, colFilters, sort, ps, rows]);
 
   return (
     <section className="space-y-3">
@@ -164,9 +183,9 @@ export function DataTableView<T>({
         )}
       </div>
 
-      <div className="overflow-x-auto rounded-xl border border-border bg-card shadow-xs">
+      <div className="max-h-[70vh] overflow-auto rounded-xl border border-border bg-card shadow-xs">
         <table className="w-full text-sm">
-          <thead>
+          <thead className="sticky top-0 z-10">
             <tr className="bg-primary text-primary-foreground">
               {cols.map((c) => (
                 <th
@@ -186,7 +205,7 @@ export function DataTableView<T>({
               ))}
             </tr>
             {showFilters && (
-              <tr className="border-b border-border bg-secondary/50">
+              <tr className="border-b border-border bg-[#EEF4FB]">
                 {cols.map((c) => (
                   <th key={c.key} className="px-2 py-2">
                     <select
@@ -208,7 +227,7 @@ export function DataTableView<T>({
                 ))}
               </tr>
             )}
-            <tr className="border-b border-border bg-destructive/5 text-xs font-medium">
+            <tr className="border-b border-border bg-[#FBEEEE] text-xs font-medium">
               {cols.map((c) => (
                 <th key={c.key} className={cn("px-3 py-1.5 text-left", c.align === "right" && "text-right")}>
                   {c.align === "right"
@@ -219,7 +238,7 @@ export function DataTableView<T>({
             </tr>
           </thead>
           <tbody>
-            {sorted.slice(0, limit).map((r, i) => (
+            {sorted.slice(pg * ps, pg * ps + ps).map((r, i) => (
               <tr key={i} className="border-b border-border/60 last:border-0 hover:bg-secondary/60">
                 {cols.map((c) => {
                   const value = c.render(r);
@@ -249,18 +268,30 @@ export function DataTableView<T>({
         )}
       </div>
 
-      <div className="flex items-center justify-between text-xs text-muted-foreground">
-        <span>
-          Hiển thị {Math.min(limit, sorted.length)}/{formatNumber(sorted.length)} dòng
-        </span>
-        {limit < sorted.length && (
-          <button
-            type="button"
-            onClick={() => setLimit((l) => l + pageSize)}
-            className="rounded-md border border-input px-2 py-1 hover:bg-secondary"
-          >
-            Xem thêm
-          </button>
+      <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 text-xs text-muted-foreground">
+        <span>{sorted.length ? `Từ ${pg * ps + 1} đến ${Math.min(sorted.length, (pg + 1) * ps)} trên tổng ${formatNumber(sorted.length)}` : "Không có dòng nào"}</span>
+        <label className="inline-flex items-center gap-2">
+          Hiển thị
+          <select value={ps} onChange={(e) => setPS(Number(e.target.value))} className="h-8 rounded-md border border-input bg-card px-2 text-xs text-foreground outline-none focus:border-ring">
+            {[20, 50, 100].map((n) => (
+              <option key={n} value={n}>{n}</option>
+            ))}
+          </select>
+          Kết quả
+        </label>
+        {pages > 1 && (
+          <nav className="flex items-center gap-1" aria-label="Phân trang">
+            {pageList(pg, pages).map((n, k) =>
+              n === "…" ? (
+                <span key={`e${k}`} className="px-1.5">…</span>
+              ) : (
+                <button key={n} type="button" onClick={() => setPage(n - 1)} aria-current={n - 1 === pg ? "page" : undefined} className={cn("size-7 rounded-full text-xs font-semibold", n - 1 === pg ? "bg-[#2C8FF9] text-white" : "text-foreground hover:bg-secondary")}>
+                  {n}
+                </button>
+              ),
+            )}
+            <button type="button" aria-label="Trang sau" disabled={pg >= pages - 1} onClick={() => setPage(pg + 1)} className="size-7 rounded-full text-base enabled:hover:bg-secondary disabled:opacity-30">›</button>
+          </nav>
         )}
       </div>
     </section>
