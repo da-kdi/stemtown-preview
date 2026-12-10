@@ -842,7 +842,7 @@ function TourSchedule({
   allItems,
   today,
   active,
-  model,
+  model: modelAll,
   pickedDay,
   onFocusDay,
 }: {
@@ -864,6 +864,12 @@ function TourSchedule({
     (r: TourItem) => statuses.size === 0 || statuses.has(r.hasDate && r.date && r.date < today ? "Đã đi" : "Chưa đi"),
     [statuses, today],
   );
+  /** Mô hình công suất theo bộ lọc Đã đi / Chưa đi: thanh S/C trên lịch tháng, tuần, ngày đổi theo. */
+  const model = useMemo<B2BModel>(() => {
+    if (statuses.size === 0) return modelAll;
+    const tours = modelAll.tours.filter((t) => statuses.has(t.date && t.date < today ? "Đã đi" : "Chưa đi"));
+    return { ...modelAll, tours, cap: buildCap(tours) };
+  }, [modelAll, statuses, today]);
   const dated = useMemo(() => items.filter((r) => r.hasDate && r.date && passStatus(r)), [items, passStatus]);
   const undated = useMemo(() => items.filter((r) => !r.hasDate && passStatus(r)).sort((a, b) => a.month.localeCompare(b.month)), [items, passStatus]);
   /** Toàn bộ khoảng ngày có dữ liệu — mặc định hiển thị đầy đủ các tháng (cuộn dọc trong khung heatmap). */
