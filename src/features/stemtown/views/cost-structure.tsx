@@ -202,7 +202,7 @@ function CostVsRevenueCard({ tt, kh, chenh, dt, pct: ratio, pctKh, ky }: { tt: n
   const over = ratio != null && pctKh != null && ratio > pctKh;
   const col = over ? "#E36511" : "#2C8FF9";
   const tipDt = `Doanh thu thực hiện: ${ty(dt)}\nChi phí thực hiện bằng ${pct(ratio)} doanh thu (kế hoạch ${pct(pctKh)})`;
-  const tipCp = `Chi phí thực hiện: ${ty(tt)}\n% tương ứng (CPTH / DTTH): ${pct(ratio)}\n% kế hoạch (CP / DT KH): ${pct(pctKh)}\n% thực hiện so với KH chi phí: ${pct(kh ? tt / kh : null)}`;
+  const tipCp = `Chi phí thực hiện: ${ty(tt)}\nVạch xanh đậm: chi phí nếu đúng tỷ lệ kế hoạch = ${ty((pctKh ?? 0) * dt)}\n% tương ứng (CPTH / DTTH): ${pct(ratio)}\n% kế hoạch (CP / DT KH): ${pct(pctKh)}\n% thực hiện so với KH chi phí: ${pct(kh ? tt / kh : null)}`;
   const markPos = pctKh != null && dt > 0 ? Math.min(100, ((pctKh * dt) / mx) * 100) : null;
   return (
     <div className="flex flex-col rounded-xl border border-border bg-card p-4 shadow-xs md:col-span-2">
@@ -234,14 +234,14 @@ function CostVsRevenueCard({ tt, kh, chenh, dt, pct: ratio, pctKh, ky }: { tt: n
       <div className="mt-auto grid gap-1.5 border-t border-dashed border-border pt-3 text-[11px]">
         <div className="grid grid-cols-[88px_1fr_auto] items-center gap-2">
           <span className="text-muted-foreground">Doanh thu</span>
-          <span className="relative h-3 rounded-sm bg-secondary" title={tipDt}><i className="absolute inset-y-0 left-0 rounded-sm" style={{ width: `${(dt / mx) * 100}%`, background: "#88CBF1" }} /></span>
+          <span className="group/bar relative h-3 rounded-sm bg-secondary"><span role="tooltip" className="pointer-events-none invisible absolute bottom-full left-0 z-50 mb-1.5 w-max max-w-[320px] whitespace-pre-line rounded-md border border-border bg-card px-2.5 py-1.5 text-[11px] font-normal leading-snug text-foreground shadow-md group-hover/bar:visible">{tipDt}</span><i className="absolute inset-y-0 left-0 rounded-sm" style={{ width: `${(dt / mx) * 100}%`, background: "#88CBF1" }} /></span>
           <span className="w-16 text-right font-semibold tabular-nums">{ty(dt)}</span>
         </div>
         <div className="grid grid-cols-[88px_1fr_auto] items-center gap-2">
           <span className="text-muted-foreground">Chi phí</span>
-          <span className="relative h-3 rounded-sm bg-secondary" title={tipCp}>
+          <span className="group/bar relative h-3 rounded-sm bg-secondary"><span role="tooltip" className="pointer-events-none invisible absolute bottom-full left-0 z-50 mb-1.5 w-max max-w-[320px] whitespace-pre-line rounded-md border border-border bg-card px-2.5 py-1.5 text-[11px] font-normal leading-snug text-foreground shadow-md group-hover/bar:visible">{tipCp}</span>
             <i className="absolute inset-y-0 left-0 rounded-sm" style={{ width: `${(tt / mx) * 100}%`, background: col }} />
-            {markPos != null && <i className="absolute -inset-y-0.5 w-0.5 bg-[#1C4C97]" style={{ left: `${markPos}%` }} title={`Vạch kế hoạch: nếu đúng tỷ lệ CP/DT kế hoạch (${pct(pctKh)}) thì chi phí = ${ty((pctKh ?? 0) * dt)}\n${tipCp}`} />}
+            {markPos != null && <i className="absolute -inset-y-0.5 w-0.5 bg-[#1C4C97]" style={{ left: `${markPos}%` }} />}
           </span>
           <span className="w-16 text-right font-semibold tabular-nums">{ty(tt)}</span>
         </div>
