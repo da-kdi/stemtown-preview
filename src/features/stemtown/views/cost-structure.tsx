@@ -1025,7 +1025,41 @@ export function CostStructurePage() {
             <CartesianGrid strokeDasharray="3 3" stroke={CHART_COLORS.grid} vertical={false} />
             <XAxis dataKey="thang" {...axisProps} />
             <YAxis {...axisProps} width={64} tickFormatter={chartA.axis} />
-            <Tooltip content={mkTip({}, chartA.fmt)} />
+            <Tooltip
+              content={({ active, payload, label }: TipProps) => {
+                if (!active || !payload?.length) return null;
+                const row = (payload[0] as { payload?: Record<string, unknown> }).payload ?? {};
+                const tong = typeof row.tong === "number" ? row.tong : null;
+                const kh = typeof row.khLine === "number" ? row.khLine : null;
+                const diff = tong != null && kh != null ? tong - kh : null;
+                const sgn = (v: number) => (v > 0 ? "+" : v < 0 ? "−" : "");
+                const diffTxt =
+                  diff == null
+                    ? "—"
+                    : unitMode === "value"
+                      ? sty(diff)
+                      : unitMode === "dt"
+                        ? `${sgn(diff)}${nf(1).format(Math.abs(diff) * 100)} điểm %`
+                        : `${sgn(diff)}${chartA.fmt(Math.abs(diff))}`;
+                return (
+                  <TooltipBox label={String(label)}>
+                    {payload
+                      .filter((q) => q.value != null)
+                      .map((q) => (
+                        <p key={String(q.dataKey)} style={{ color: q.color }}>
+                          {String(q.name)}: {chartA.fmt(Number(q.value))}
+                        </p>
+                      ))}
+                    {diff != null && (
+                      <p className="mt-1 border-t border-dashed border-border pt-1" style={{ color: lechColor(diff) }}>
+                        Chênh lệch: {diffTxt}
+                        <br />% thực hiện KH: {pct(kh ? (tong as number) / kh : null)}
+                      </p>
+                    )}
+                  </TooltipBox>
+                );
+              }}
+            />
             <Legend
               wrapperStyle={{ fontSize: 12, cursor: "pointer" }}
               onClick={(e: { value?: string }) => {
