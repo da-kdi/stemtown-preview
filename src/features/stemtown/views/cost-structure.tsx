@@ -206,7 +206,7 @@ function CostVsRevenueCard({ tt, kh, chenh, dt, pct: ratio, pctKh, ky }: { tt: n
     <div className="flex flex-col rounded-xl border border-border bg-card p-4 shadow-xs md:col-span-2">
       <div className="flex items-start justify-between gap-2">
         <div>
-          <p className="text-sm font-medium text-muted-foreground">Chi phí thực tế so với doanh thu thực hiện</p>
+          <p className="text-sm font-medium text-muted-foreground">Chi phí thực hiện so với doanh thu thực hiện</p>
           <p className="text-[11px] text-muted-foreground">Kỳ: {ky}</p>
         </div>
         <span className="rounded-md bg-secondary p-1.5 text-secondary-foreground"><Wallet className="size-4" /></span>
@@ -561,7 +561,7 @@ export function CostStructurePage() {
       run += st.v;
       bridge.push({ ten: st.ten, base: Math.min(a, run), up: st.v > 0 ? st.v : 0, down: st.v < 0 ? -st.v : 0, total: 0, v: st.v, nhom: st.nhom, muc: st.muc, cap: st.cap });
     }
-    bridge.push({ ten: "Thực tế", base: 0, up: 0, down: 0, total: run, v: run, nhom: "", muc: "", cap: -1 });
+    bridge.push({ ten: "Thực hiện", base: 0, up: 0, down: 0, total: run, v: run, nhom: "", muc: "", cap: -1 });
 
     const khCls = sum(cls.map((x) => x.kh));
     let runB = khCls;
@@ -571,7 +571,7 @@ export function CostStructurePage() {
       runB += e.v;
       bridgeB.push({ ten: e.name, base: Math.min(a, runB), up: e.v > 0 ? e.v : 0, down: e.v < 0 ? -e.v : 0, total: 0, v: e.v, nhom: "", muc: "", cap: -2 });
     }
-    bridgeB.push({ ten: "Thực tế", base: 0, up: 0, down: 0, total: runB, v: runB, nhom: "", muc: "", cap: -1 });
+    bridgeB.push({ ten: "Thực hiện", base: 0, up: 0, down: 0, total: runB, v: runB, nhom: "", muc: "", cap: -1 });
     const itemTot = sum(items.map((r) => r.tt));
     const itemsList = items
       .filter((r) => r.tt || r.kh_ck)
@@ -646,7 +646,7 @@ export function CostStructurePage() {
     const denTt = (o: Record<string, unknown>) => (unitMode === "value" ? 1 : num(dtMode ? o.dt_tt : o.vol_tt));
     const keys =
       splitBy === "total"
-        ? [{ k: "tt", name: "Thực tế", color: "#2C8FF9" }]
+        ? [{ k: "tt", name: "Thực hiện", color: "#2C8FF9" }]
         : splitBy === "group"
           ? d.nhomList.map((n) => ({ k: `g_${n}`, name: n, color: col(n) }))
           : (["Biến phí", "Định phí"] as const).map((c) => ({ k: `tt_${c}`, name: c, color: CLS_COLOR[c] as string }));
@@ -707,9 +707,9 @@ export function CostStructurePage() {
               return (
                 <TooltipBox label={`${p.thang} · ${c}`}>
                   <p>Kế hoạch: <b>{ty(p.rkh)}</b>{p.dtK ? ` (${pct(p.rkh / p.dtK)} DT KH)` : ""}</p>
-                  {hasAct && <p>Thực tế: <b>{ty(p.rtt)}</b>{p.dtT ? ` (${pct((p.rtt as number) / p.dtT)} DT TT)` : ""}</p>}
+                  {hasAct && <p>Thực hiện: <b>{ty(p.rtt)}</b>{p.dtT ? ` (${pct((p.rtt as number) / p.dtT)} DT TH)` : ""}</p>}
                   {isVar && <p>KH linh hoạt: <b>{ty(p.rflex)}</b></p>}
-                  <p className="text-muted-foreground">Doanh thu: KH {ty(p.dtK)} · TT {ty(p.dtT)}</p>
+                  <p className="text-muted-foreground">Doanh thu: KH {ty(p.dtK)} · TH {ty(p.dtT)}</p>
                   {hasAct && (
                     <p className="mt-1 border-t border-dashed border-border pt-1">
                       {isVar ? (
@@ -732,11 +732,11 @@ export function CostStructurePage() {
             }}
           />
           <Legend wrapperStyle={{ fontSize: 12 }} />
-          <Bar dataKey="tt" name="Thực tế" fill={CLS_COLOR[c]} maxBarSize={28}>
+          <Bar dataKey="tt" name="Thực hiện" fill={CLS_COLOR[c]} maxBarSize={28}>
             <LabelList dataKey="tt" position="top" fontSize={10} fill="var(--foreground)" formatter={(v: unknown) => (typeof v === "number" ? (pctMode ? pct(v) : lblV(v)) : "")} />
           </Bar>
           {isVar && !pctMode && (
-            <Line dataKey="flex" name="KH linh hoạt (theo DT thực tế)" stroke="#1C4C97" strokeWidth={2.5} dot={{ r: 3 }} connectNulls={false} label={(q: { x?: number; y?: number; value?: unknown; index?: number }) =>
+            <Line dataKey="flex" name="KH linh hoạt (theo DT thực hiện)" stroke="#1C4C97" strokeWidth={2.5} dot={{ r: 3 }} connectNulls={false} label={(q: { x?: number; y?: number; value?: unknown; index?: number }) =>
               typeof q.value === "number" && q.x != null && q.y != null ? (
                 <text key={q.index} x={q.x} y={q.y + 15} textAnchor="middle" fontSize={9} fontWeight={600} fill="#1C4C97" stroke="var(--card)" strokeWidth={3} paintOrder="stroke">
                   {lblV(q.value)}
@@ -799,7 +799,7 @@ export function CostStructurePage() {
     setStatus({
       kind: "ok",
       text: n
-        ? `Đã điền doanh thu thực tế và volume của ${n} tháng từ dữ liệu B2C/B2B (các tháng còn lại giữ nguyên).`
+        ? `Đã điền doanh thu thực hiện và volume của ${n} tháng từ dữ liệu B2C/B2B (các tháng còn lại giữ nguyên).`
         : "Dữ liệu B2C/B2B chưa có tháng nào thuộc FY26-27 để điền.",
     });
   }
@@ -828,7 +828,7 @@ export function CostStructurePage() {
     setStatus({ kind: "ok", text: "Đã quay về dữ liệu mẫu." });
   }
   function exportExcel() {
-    const head = ["Khoản mục", "KH cùng kỳ", "Thực tế", "Chênh lệch", "% TH", "Tỷ trọng", "KH năm", "% NS năm"];
+    const head = ["Khoản mục", "KH cùng kỳ", "Thực hiện", "Chênh lệch", "% TH", "Tỷ trọng", "KH năm", "% NS năm"];
     const rows: unknown[][] = [
       [`Kỳ: ${kpi.ky}${scopeLabel ? ` · ${scopeLabel}` : ""}`],
       head,
@@ -959,11 +959,11 @@ export function CostStructurePage() {
               max={1.5}
               mark={1}
               text={kpiBien?.vsFlex == null ? "—" : pct(1 + kpiBien.vsFlex)}
-              lines={[{ label: "TT so KH linh hoạt" }, { label: kpiBien?.vsFlex != null && kpiBien.vsFlex > 0 ? "Vượt KH" : "Trong KH", strong: true }]}
+              lines={[{ label: "TH so KH linh hoạt" }, { label: kpiBien?.vsFlex != null && kpiBien.vsFlex > 0 ? "Vượt KH" : "Trong KH", strong: true }]}
             />
           }
           subMetrics={[
-            { label: "TT / KH linh hoạt", value: kpiBien ? `${ty(kpiBien.tt)} / ${ty(kpiBien.flex)}` : "—" },
+            { label: "TH / KH linh hoạt", value: kpiBien ? `${ty(kpiBien.tt)} / ${ty(kpiBien.flex)}` : "—" },
             { label: "Biến phí / DT", value: kpiBien ? pct(kpiBien.pctDtTt) : "—" },
             { label: "Định phí so với KH", value: kpiDinh?.vsFlex == null ? "—" : `${kpiDinh.vsFlex > 0 ? "+" : ""}${pct(kpiDinh.vsFlex)}`, valueStyle: { color: warn(kpiDinh?.vsFlex ?? null) } },
           ]}
@@ -1046,7 +1046,7 @@ export function CostStructurePage() {
             <Line
               yAxisId="r"
               dataKey="cumTt"
-              name="Lũy kế thực tế"
+              name="Lũy kế thực hiện"
               stroke="#1C4C97"
               strokeWidth={2.5}
               dot={{ r: 3 }}
@@ -1065,7 +1065,7 @@ export function CostStructurePage() {
         </ResponsiveContainer>
       </Panel>
       <Panel
-        title="Cầu nối kế hoạch cùng kỳ → thực tế"
+        title="Cầu nối kế hoạch cùng kỳ → thực hiện"
         code="CP-02"
         isEmpty={bridgeData.length <= 2}
         action={<Seg value={bridgeMode} onChange={setBridgeMode} options={[{ k: "struct", l: "Theo khoản mục" }, { k: "behav", l: "Theo hành vi" }]} />}
@@ -1140,7 +1140,7 @@ export function CostStructurePage() {
                 const r = payload?.[0]?.payload as (typeof d.itemsList)[number] | undefined;
                 return active && r ? (
                   <TooltipBox label={r.ten}>
-                    <p>Thực tế: {ty(r.tt)} · {pct(r.share)}</p>
+                    <p>Thực hiện: {ty(r.tt)} · {pct(r.share)}</p>
                     <p>{d.prevLabel || "Kỳ trước"}: {r.tt_truoc == null ? "—" : ty(r.tt_truoc)}{r.tt_truoc ? ` (${sty(r.tt - r.tt_truoc)}, ${r.tt / r.tt_truoc - 1 > 0 ? "+" : ""}${pct(r.tt / r.tt_truoc - 1)})` : ""}</p>
                     <p>KH cùng kỳ: {ty(r.kh_ck)}</p>
                     {r.ghi_chu && <p>⚠ {r.ghi_chu}</p>}
@@ -1207,7 +1207,7 @@ export function CostStructurePage() {
       <div className="grid gap-2.5 xl:grid-cols-2 [&>*]:min-w-0">
       <div className="grid gap-2.5 md:grid-cols-2 xl:col-span-2 xl:grid-cols-[1.35fr_1fr] [&>*]:min-w-0">
       <Panel
-        title="Biến phí: thực tế so với KH linh hoạt"
+        title="Biến phí: thực hiện so với KH linh hoạt"
         code="CP-04a"
         isEmpty={d.series.length === 0}
         action={clsUnitSeg}
@@ -1215,7 +1215,7 @@ export function CostStructurePage() {
         {clsChart("Biến phí")}
       </Panel>
       <Panel
-        title="Định phí: thực tế so với kế hoạch"
+        title="Định phí: thực hiện so với kế hoạch"
         code="CP-04b"
         isEmpty={d.series.length === 0}
         action={clsUnitSeg}
@@ -1233,7 +1233,7 @@ export function CostStructurePage() {
             <table className="w-full text-[13px] tabular-nums">
               <thead>
                 <tr className="bg-[var(--brand-dark)] text-white">
-                  {["Phân loại", "KH cùng kỳ", "KH linh hoạt", "Thực tế", "So KH linh hoạt", "% DT (TT)", "% DT (KH)", "% NS năm"].map((h, i) => (
+                  {["Phân loại", "KH cùng kỳ", "KH linh hoạt", "Thực hiện", "So KH linh hoạt", "% DT (TH)", "% DT (KH)", "% NS năm"].map((h, i) => (
                     <th key={h} className={cn(TH, i === 0 ? "text-left" : "text-right")}>{h}</th>
                   ))}
                 </tr>
@@ -1280,7 +1280,7 @@ export function CostStructurePage() {
               <table className="w-full text-[13px] tabular-nums">
                 <thead>
                   <tr className="bg-[var(--brand-dark)] text-white">
-                    {["Nhóm chi phí", "TT lũy kế", "NS năm", "% NS", "Dự phóng", "So NS"].map((h, i) => (
+                    {["Nhóm chi phí", "TH lũy kế", "NS năm", "% NS", "Dự phóng", "So NS"].map((h, i) => (
                       <th key={h} className={cn(TH, i === 0 ? "text-left" : "text-right")}>{h}</th>
                     ))}
                   </tr>
@@ -1304,7 +1304,7 @@ export function CostStructurePage() {
               <table className="w-full text-[13px] tabular-nums">
                 <thead>
                   <tr className="bg-[var(--brand-dark)] text-white">
-                    {["Tháng", "KH", "Thực tế", "Lệch", "Lũy kế KH", "Lũy kế TT", "CP / DT"].map((h, i) => (
+                    {["Tháng", "KH", "Thực hiện", "Lệch", "Lũy kế KH", "Lũy kế TH", "CPTH / DTTH"].map((h, i) => (
                       <th key={h} className={cn(TH, i === 0 ? "text-left" : "text-right")}>{h}</th>
                     ))}
                   </tr>
@@ -1379,7 +1379,7 @@ export function CostStructurePage() {
           <table className="w-full text-[13px] tabular-nums">
             <thead>
               <tr className="bg-[var(--brand-dark)] text-white">
-                {["Khoản mục", "Phân loại", "KH cùng kỳ", "Thực tế", "Chênh lệch", "% TH", "Tỷ trọng", "CP / lượt", "KH năm", "% NS năm"].map((h, i) => (
+                {["Khoản mục", "Phân loại", "KH cùng kỳ", "Thực hiện", "Chênh lệch", "% TH", "Tỷ trọng", "CP / lượt", "KH năm", "% NS năm"].map((h, i) => (
                   <th key={h} className={cn("whitespace-nowrap px-2.5 py-2 font-semibold", i <= 1 ? "text-left" : "text-right")}>
                     {h}
                   </th>
@@ -1468,14 +1468,14 @@ export function CostStructurePage() {
         <summary className="cursor-pointer font-semibold text-[var(--brand-dark)]">Định nghĩa chỉ số</summary>
         <ul className="mt-2 list-disc space-y-1 pl-5 text-muted-foreground">
           <li><b>Phân cấp:</b> giữ nguyên form STEMTOWN_CAU_TRUC_CHI_PHI_DASHBOARD_FY26-27 — cấp 1 là các nhóm chữ xanh, cấp 2 là mục trực thuộc, cấp 3 là dòng chi tiết nằm trong tổng con của cấp 2.</li>
-          <li><b>Lũy kế / cùng kỳ:</b> từ T07.26 đến tháng gần nhất có số thực tế; kế hoạch cùng kỳ chỉ cộng các tháng đó.</li>
-          <li><b>% thực hiện KH</b> = Thực tế / Kế hoạch cùng kỳ. Với chi phí, dưới 100% là tốt (nếu không phải do chậm giải ngân).</li>
-          <li><b>Tiến độ dùng ngân sách năm</b> = Thực tế lũy kế / Kế hoạch cả năm, so với số tháng đã chốt / 12.</li>
-          <li><b>Tỷ trọng</b> = Thực tế của dòng / Tổng chi phí thực tế lũy kế.</li>
-          <li><b>Tỷ lệ chi phí / doanh thu</b> = Tổng chi phí / Doanh thu thực tế cùng kỳ. Doanh thu ở đây là số mẫu; khi ghép hệ thống thật sẽ lấy chỉ số Doanh thu chuẩn.</li>
+          <li><b>Lũy kế / cùng kỳ:</b> từ T07.26 đến tháng gần nhất có số thực hiện; kế hoạch cùng kỳ chỉ cộng các tháng đó.</li>
+          <li><b>% thực hiện KH</b> = Thực hiện / Kế hoạch cùng kỳ. Với chi phí, dưới 100% là tốt (nếu không phải do chậm giải ngân).</li>
+          <li><b>Tiến độ dùng ngân sách năm</b> = Thực hiện lũy kế / Kế hoạch cả năm, so với số tháng đã chốt / 12.</li>
+          <li><b>Tỷ trọng</b> = Thực hiện của dòng / Tổng chi phí thực hiện lũy kế.</li>
+          <li><b>Tỷ lệ CPTH / DTTH</b> = Tổng chi phí thực hiện / Doanh thu thực hiện cùng kỳ. Doanh thu ở đây là số mẫu; khi ghép hệ thống thật sẽ lấy chỉ số Doanh thu chuẩn.</li>
           <li><b>Phân loại (Biến phí / Định phí):</b> BẢN NHÁP do Claude đề xuất, chờ Tài chính duyệt; sửa trong cột "Phân loại" của template rồi Import lại.</li>
-          <li><b>KH linh hoạt (biến phí)</b> = KH × (doanh thu thực tế / doanh thu KH) từng tháng. Định phí không điều chỉnh. Phần lệch của biến phí tách thành "do doanh thu lệch KH" và "do hiệu quả" (so KH linh hoạt).</li>
-          <li><b>Dự phóng cả năm</b> = thực tế lũy kế / số tháng đã chốt × 12. Cảnh báo vàng: vượt ngân sách trên 5%; cam: trên 10%.</li>
+          <li><b>KH linh hoạt (biến phí)</b> = KH × (doanh thu thực hiện / doanh thu KH) từng tháng. Định phí không điều chỉnh. Phần lệch của biến phí tách thành "do doanh thu lệch KH" và "do hiệu quả" (so KH linh hoạt).</li>
+          <li><b>Dự phóng cả năm</b> = thực hiện lũy kế / số tháng đã chốt × 12. Cảnh báo vàng: vượt ngân sách trên 5%; cam: trên 10%.</li>
           <li><b>Chi phí / lượt khách</b> = chi phí / (đơn B2C + học sinh B2B nghiệm thu).</li>
           <li><b>Lọc chéo:</b> bấm thanh nhóm (cấp 1), dòng breakdown hoặc dòng bảng (cấp 2), cột tháng để lọc toàn trang; bấm lại hoặc nút × để bỏ.</li>
           <li><b>Dữ liệu:</b> toàn bộ số trên trang là dữ liệu mẫu vì form FY26-27 chưa có số liệu. Dòng có ⚠ là khoản mục kế toán chưa tách.</li>
