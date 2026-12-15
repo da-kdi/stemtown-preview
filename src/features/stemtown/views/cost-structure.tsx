@@ -243,7 +243,6 @@ function CostVsRevenueCard({ tt, kh, chenh, dt, pct: ratio, pctKh, ky }: { tt: n
           </span>
           <span className="w-16 text-right font-semibold tabular-nums">{ty(tt)}</span>
         </div>
-        <p className="text-muted-foreground">{markPos != null ? "Vạch xanh đậm: mức chi phí nếu đúng tỷ lệ CP/DT kế hoạch." : ""}{over ? " Tỷ lệ đang cao hơn kế hoạch." : ""}</p>
       </div>
     </div>
   );
