@@ -713,7 +713,7 @@ export function CostStructurePage() {
     const f = pctMode ? (v: number) => pct(v) : ty;
     return (
       <ResponsiveContainer width="100%" height={280}>
-        <ComposedChart data={data} margin={{ top: 20, right: 8, left: 0, bottom: 0 }}>
+        <ComposedChart data={data} margin={{ top: 20, right: 8, left: 0, bottom: 0 }} onClick={(e: { activeLabel?: string }) => e?.activeLabel && toggleThang(e.activeLabel)} style={{ cursor: "pointer" }}>
           <CartesianGrid strokeDasharray="3 3" stroke={CHART_COLORS.grid} vertical={false} />
           <XAxis dataKey="thang" {...axisProps} />
           <YAxis {...axisProps} width={52} tickFormatter={pctMode ? (v: number) => `${Math.round(v * 100)}%` : shortLabel} />
@@ -751,6 +751,9 @@ export function CostStructurePage() {
           />
           <Legend wrapperStyle={{ fontSize: 12 }} />
           <Bar dataKey="tt" name="Thực hiện" fill={CLS_COLOR[c]} maxBarSize={28}>
+            {data.map((r) => (
+              <Cell key={r.thang} fillOpacity={thang && r.thang !== thang ? 0.3 : 1} />
+            ))}
             <LabelList dataKey="tt" position="top" fontSize={10} fill="var(--foreground)" formatter={(v: unknown) => (typeof v === "number" ? (pctMode ? pct(v) : lblV(v)) : "")} />
           </Bar>
           {isVar && !pctMode && (
@@ -1050,6 +1053,9 @@ export function CostStructurePage() {
             />
             {chartA.keys.map((k) => (
               <Bar key={k.k} dataKey={k.k} name={k.name} stackId="s" fill={k.color} fillOpacity={splitBy === "group" && nhom && k.name !== nhom ? 0.3 : splitBy === "class" && clsPick && k.name !== clsPick ? 0.55 : 1}>
+                {chartA.rows.map((r: { thang?: unknown }) => (
+                  <Cell key={String(r.thang)} fillOpacity={thang && String(r.thang) !== thang ? 0.3 : splitBy === "group" && nhom && k.name !== nhom ? 0.3 : splitBy === "class" && clsPick && k.name !== clsPick ? 0.55 : 1} />
+                ))}
                 <LabelList
                   dataKey={k.k}
                   position="center"
