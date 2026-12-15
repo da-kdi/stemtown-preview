@@ -283,7 +283,7 @@ function buildWorkbook(data: CostData | null, forReport?: { rows: unknown[][]; t
     ["2. Cột Cấp: 1 = nhóm chi phí, 2 = mục trực thuộc, 3 = dòng chi tiết trong vùng SUBTOTAL của cấp 2. Giữ nguyên cột này và tên khoản mục."],
     ["3. Tháng chưa chốt: để trống ô TT. Tháng gần nhất có TT được xem là tháng chốt số."],
     ["4. Cột Ghi chú \"PL Kế toán chưa tách\": dashboard gắn dấu ⚠ cho các khoản mục này."],
-    ["5. Sheet \"Doanh thu & Volume\": doanh thu và volume (số lượt khách = đơn B2C + học sinh B2B nghiệm thu) kế hoạch / thực tế theo tháng, dùng cho tỷ lệ Chi phí / Doanh thu, ngân sách linh hoạt và chi phí trên mỗi lượt khách."],
+    ["5. Sheet \"Doanh thu & Volume\": doanh thu và volume (số lượt khách = đơn B2C + học sinh B2B nghiệm thu) kế hoạch / thực tế theo tháng, dùng cho tỷ lệ Chi phí / Doanh thu và chi phí trên mỗi lượt khách."],
     ["5b. Cột Phân loại (Biến phí / Định phí): hiện là BẢN NHÁP do Claude đề xuất, chờ Tài chính duyệt. Tài chính sửa trực tiếp cột này rồi import lại."],
     ["6. Đơn vị: VNĐ. Sau khi điền xong dùng nút Import Excel trên dashboard."],
   ];

@@ -475,7 +475,7 @@ export function CostStructurePage() {
     const topVuot = leaves.slice().sort((a, b) => b.chenh_lech - a.chenh_lech).slice(0, 5);
     const topDuoi = leaves.slice().sort((a, b) => a.chenh_lech - b.chenh_lech).slice(0, 5);
 
-    // --- Chuỗi tháng đầy đủ: KH, TT, lũy kế, theo phân loại, ngân sách linh hoạt, volume
+    // --- Chuỗi tháng đầy đủ: KH, TT, lũy kế, theo phân loại, volume
     let cumKh = 0;
     let cumTt = 0;
     const series = rangeMonths.map((m) => {
@@ -507,7 +507,6 @@ export function CostStructurePage() {
         const k = sum(rc.map((x) => x.ke_hoach ?? 0));
         o[`kh_${c}`] = k;
         o[`tt_${c}`] = act ? tt(rc) : null;
-        o[`flex_${c}`] = c === "Biến phí" ? k * ratio : k;
       }
       return o;
     });
@@ -515,7 +514,6 @@ export function CostStructurePage() {
     const per = series.filter((o) => inK(num(o.m)) && num(o.m) <= lastM);
     const cls = CLS_LIST.map((c) => {
       const kh = sum(per.map((o) => num(o[`kh_${c}`])));
-      const flex = sum(per.map((o) => num(o[`flex_${c}`])));
       const t = sum(per.map((o) => num(o[`tt_${c}`])));
       const dtT = sum(per.map((o) => num(o.dt_tt)));
       const dtK = sum(per.map((o) => num(o.dt_kh)));
@@ -523,22 +521,16 @@ export function CostStructurePage() {
       return {
         c,
         kh,
-        flex,
         tt: t,
         pctDtTt: dtT ? t / dtT : null,
         pctDtKh: dtK ? kh / dtK : null,
-        vsFlex: flex ? t / flex - 1 : null,
+        vsKh: kh ? t / kh - 1 : null,
         khNam,
         pctNs: khNam ? t / khNam : null,
         n: new Set(scope.filter((x) => clsOf(x) === c).map((x) => `${x.cap1}|${x.cap2}|${x.cap3 ?? ""}`)).size,
       };
     }).filter((x) => x.n > 0 || x.tt || x.kh);
-    const bien = cls.find((x) => x.c === "Biến phí");
-    const effects = [
-      { name: "Biến phí · do doanh thu lệch KH", v: bien ? bien.flex - bien.kh : 0 },
-      { name: "Biến phí · do hiệu quả (so KH linh hoạt)", v: bien ? bien.tt - bien.flex : 0 },
-      ...cls.filter((x) => x.c !== "Biến phí").map((x) => ({ name: `${x.c} · so KH`, v: x.tt - x.kh })),
-    ];
+    const effects = cls.map((x) => ({ name: `${x.c} · so KH`, v: x.tt - x.kh }));
 
     // --- Dự phóng cả năm theo run-rate (T07 → tháng chốt gần nhất)
     const fy = (rows: CostRow[]) => ({
@@ -688,7 +680,7 @@ export function CostStructurePage() {
     const maxStack = Math.max(0, ...rows.map((r) => keys.reduce((a, k) => a + (typeof r[k.k] === "number" ? (r[k.k] as number) : 0), 0)));
     return { rows, keys, axis, fmt, lab, maxStack };
   })();
-  /** Chart riêng cho 1 loại chi phí. Định phí: so TT với KH gốc (không theo doanh thu). Biến phí: so TT với KH linh hoạt (KH × DT thực tế / DT KH). */
+  /** Chart riêng cho 1 loại chi phí: so thực hiện với kế hoạch. */
   const clsChart = (c: "Biến phí" | "Định phí") => {
     const isVar = c === "Biến phí";
     const pctMode = clsUnit === "pct";
@@ -697,17 +689,14 @@ export function CostStructurePage() {
       const dtT = o.dt_tt as number | null;
       const tt = o[`tt_${c}`] as number | null;
       const kh = o[`kh_${c}`] as number;
-      const flex = o[`flex_${c}`] as number;
       return {
         thang: o.thang as string,
         dtK,
         dtT,
         rtt: tt,
         rkh: kh,
-        rflex: flex,
         tt: pctMode ? (tt != null && dtT ? tt / dtT : null) : tt,
         kh: pctMode ? (dtK ? kh / dtK : null) : kh,
-        flex: pctMode ? null : flex,
       };
     });
     const f = pctMode ? (v: number) => pct(v) : ty;
@@ -726,23 +715,10 @@ export function CostStructurePage() {
                 <TooltipBox label={`${p.thang} · ${c}`}>
                   <p>Kế hoạch: <b>{ty(p.rkh)}</b>{p.dtK ? ` (${pct(p.rkh / p.dtK)} DT KH)` : ""}</p>
                   {hasAct && <p>Thực hiện: <b>{ty(p.rtt)}</b>{p.dtT ? ` (${pct((p.rtt as number) / p.dtT)} DT TH)` : ""}</p>}
-                  {isVar && <p>KH linh hoạt: <b>{ty(p.rflex)}</b></p>}
                   <p className="text-muted-foreground">Doanh thu: KH {ty(p.dtK)} · TH {ty(p.dtT)}</p>
                   {hasAct && (
                     <p className="mt-1 border-t border-dashed border-border pt-1">
-                      {isVar ? (
-                        <>
-                          Do doanh thu lệch KH: <b>{sty(p.rflex - p.rkh)}</b>
-                          <br />
-                          Do hiệu quả: <b>{sty((p.rtt as number) - p.rflex)}</b>
-                        </>
-                      ) : (
-                        <>
-                          Chênh so KH: <b>{sty((p.rtt as number) - p.rkh)}</b>
-                          <br />
-                          <span className="text-muted-foreground">Định phí không đổi theo doanh thu: chênh lệch là do chi phí thật sự thay đổi.</span>
-                        </>
-                      )}
+                      Chênh so KH: <b>{sty((p.rtt as number) - p.rkh)}</b>
                     </p>
                   )}
                 </TooltipBox>
@@ -756,19 +732,7 @@ export function CostStructurePage() {
             ))}
             <LabelList dataKey="tt" position="top" fontSize={10} fill="var(--foreground)" formatter={(v: unknown) => (typeof v === "number" ? (pctMode ? pct(v) : lblV(v)) : "")} />
           </Bar>
-          {isVar && !pctMode && (
-            <Line dataKey="flex" name="KH linh hoạt (theo DT thực hiện)" stroke="#1C4C97" strokeWidth={2.5} dot={{ r: 3 }} connectNulls={false} label={(q: { x?: number; y?: number; value?: unknown; index?: number }) =>
-              typeof q.value === "number" && q.x != null && q.y != null ? (
-                <text key={q.index} x={q.x} y={q.y + 15} textAnchor="middle" fontSize={9} fontWeight={600} fill="#1C4C97" stroke="var(--card)" strokeWidth={3} paintOrder="stroke">
-                  {lblV(q.value)}
-                </text>
-              ) : (
-                <g key={q.index} />
-              )
-            }
-            />
-          )}
-          <Line dataKey="kh" name={isVar ? "KH gốc" : "Kế hoạch"} stroke="#8C9199" strokeDasharray="5 4" strokeWidth={2} dot={false} connectNulls={false} />
+          <Line dataKey="kh" name="Kế hoạch" stroke="#8C9199" strokeDasharray="5 4" strokeWidth={2} dot={false} connectNulls={false} />
         </ComposedChart>
       </ResponsiveContainer>
     );
@@ -969,24 +933,24 @@ export function CostStructurePage() {
         <KpiCard
           subSide
           stack
-          label="Biến phí so với KH linh hoạt"
-          numeric={(kpiBien?.vsFlex ?? 0) * 100}
+          label="Biến phí so với kế hoạch"
+          numeric={(kpiBien?.vsKh ?? 0) * 100}
           format={(n) => `${n > 0 ? "+" : ""}${nf(1).format(n)}%`}
           change={null}
           icon={<Gauge className="size-4" />}
           extra={
             <RatioGauge
-              value={kpiBien?.vsFlex == null ? null : 1 + kpiBien.vsFlex}
+              value={kpiBien?.vsKh == null ? null : 1 + kpiBien.vsKh}
               max={1.5}
               mark={1}
-              text={kpiBien?.vsFlex == null ? "—" : pct(1 + kpiBien.vsFlex)}
-              lines={[{ label: "TH so KH linh hoạt" }, { label: kpiBien?.vsFlex != null && kpiBien.vsFlex > 0 ? "Vượt KH" : "Trong KH", strong: true }]}
+              text={kpiBien?.vsKh == null ? "—" : pct(1 + kpiBien.vsKh)}
+              lines={[{ label: "TH so kế hoạch" }, { label: kpiBien?.vsKh != null && kpiBien.vsKh > 0 ? "Vượt KH" : "Trong KH", strong: true }]}
             />
           }
           subMetrics={[
-            { label: "TH / KH linh hoạt", value: kpiBien ? `${ty(kpiBien.tt)} / ${ty(kpiBien.flex)}` : "—" },
-            { label: "Biến phí / DT", value: kpiBien ? pct(kpiBien.pctDtTt) : "—" },
-            { label: "Định phí so với KH", value: kpiDinh?.vsFlex == null ? "—" : `${kpiDinh.vsFlex > 0 ? "+" : ""}${pct(kpiDinh.vsFlex)}`, valueStyle: { color: warn(kpiDinh?.vsFlex ?? null) } },
+            { label: "TH / KH", value: kpiBien ? `${ty(kpiBien.tt)} / ${ty(kpiBien.kh)}` : "—" },
+            { label: "Biến phí / DTTH", value: kpiBien ? pct(kpiBien.pctDtTt) : "—" },
+            { label: "Định phí so với KH", value: kpiDinh?.vsKh == null ? "—" : `${kpiDinh.vsKh > 0 ? "+" : ""}${pct(kpiDinh.vsKh)}`, valueStyle: { color: warn(kpiDinh?.vsKh ?? null) } },
           ]}
         />
       </div>
@@ -1231,7 +1195,7 @@ export function CostStructurePage() {
       <div className="grid gap-2.5 xl:grid-cols-2 [&>*]:min-w-0">
       <div className="grid gap-2.5 md:grid-cols-2 xl:col-span-2 xl:grid-cols-[1.35fr_1fr] [&>*]:min-w-0">
       <Panel
-        title="Biến phí: thực hiện so với KH linh hoạt"
+        title="Biến phí: thực hiện so với kế hoạch"
         code="CP-04a"
         isEmpty={d.series.length === 0}
         action={clsUnitSeg}
@@ -1257,7 +1221,7 @@ export function CostStructurePage() {
             <table className="w-full text-[13px] tabular-nums">
               <thead>
                 <tr className="bg-[var(--brand-dark)] text-white">
-                  {["Phân loại", "KH cùng kỳ", "KH linh hoạt", "Thực hiện", "So KH linh hoạt", "% DT (TH)", "% DT (KH)", "% NS năm"].map((h, i) => (
+                  {["Phân loại", "KH cùng kỳ", "Thực hiện", "So KH", "% DT (TH)", "% DT (KH)", "% NS năm"].map((h, i) => (
                     <th key={h} className={cn(TH, i === 0 ? "text-left" : "text-right")}>{h}</th>
                   ))}
                 </tr>
@@ -1274,10 +1238,9 @@ export function CostStructurePage() {
                       {r.c}
                     </td>
                     <td className="px-2.5 py-1.5 text-right">{ty(r.kh)}</td>
-                    <td className="px-2.5 py-1.5 text-right">{ty(r.flex)}</td>
                     <td className="px-2.5 py-1.5 text-right">{ty(r.tt)}</td>
-                    <td className="px-2.5 py-1.5 text-right font-semibold" style={{ color: warn(r.vsFlex) }}>
-                      {r.vsFlex == null ? "—" : `${r.vsFlex > 0 ? "+" : ""}${pct(r.vsFlex)}`}
+                    <td className="px-2.5 py-1.5 text-right font-semibold" style={{ color: warn(r.vsKh) }}>
+                      {r.vsKh == null ? "—" : `${r.vsKh > 0 ? "+" : ""}${pct(r.vsKh)}`}
                     </td>
                     <td className="px-2.5 py-1.5 text-right">{pct(r.pctDtTt)}</td>
                     <td className="px-2.5 py-1.5 text-right">{pct(r.pctDtKh)}</td>
@@ -1498,7 +1461,6 @@ export function CostStructurePage() {
           <li><b>Tỷ trọng</b> = Thực hiện của dòng / Tổng chi phí thực hiện lũy kế.</li>
           <li><b>Tỷ lệ CPTH / DTTH</b> = Tổng chi phí thực hiện / Doanh thu thực hiện cùng kỳ. Doanh thu ở đây là số mẫu; khi ghép hệ thống thật sẽ lấy chỉ số Doanh thu chuẩn.</li>
           <li><b>Phân loại (Biến phí / Định phí):</b> BẢN NHÁP do Claude đề xuất, chờ Tài chính duyệt; sửa trong cột "Phân loại" của template rồi Import lại.</li>
-          <li><b>KH linh hoạt (biến phí)</b> = KH × (doanh thu thực hiện / doanh thu KH) từng tháng. Định phí không điều chỉnh. Phần lệch của biến phí tách thành "do doanh thu lệch KH" và "do hiệu quả" (so KH linh hoạt).</li>
           <li><b>Dự phóng cả năm</b> = thực hiện lũy kế / số tháng đã chốt × 12. Cảnh báo vàng: vượt ngân sách trên 5%; cam: trên 10%.</li>
           <li><b>Chi phí / lượt khách</b> = chi phí / (đơn B2C + học sinh B2B nghiệm thu).</li>
           <li><b>Lọc chéo:</b> bấm thanh nhóm (cấp 1), dòng breakdown hoặc dòng bảng (cấp 2), cột tháng để lọc toàn trang; bấm lại hoặc nút × để bỏ.</li>
