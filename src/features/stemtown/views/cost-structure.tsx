@@ -139,7 +139,7 @@ type BridgeDatum = { ten?: string; nhom?: string; muc?: string; cap?: number; pa
 
 /** Nút chuyển nhanh (segmented toggle) */
 /** Gauge bán nguyệt: phần tô = % ngân sách năm đã dùng; vạch cam = % thời gian đã qua. Vượt vạch là chi nhanh hơn thời gian. */
-function BudgetGauge({ used, elapsed }: { used: number | null | undefined; elapsed: number | null | undefined }) {
+function BudgetGauge({ used, elapsed, budget }: { used: number | null | undefined; elapsed: number | null | undefined; budget: number }) {
   const u = Math.max(0, Math.min(1, used ?? 0));
   const e = elapsed == null ? null : Math.max(0, Math.min(1, elapsed));
   const R = 52;
@@ -161,8 +161,13 @@ function BudgetGauge({ used, elapsed }: { used: number | null | undefined; elaps
       </svg>
       <div className="text-[11px] leading-snug text-muted-foreground">
         <p><i className="mr-1 inline-block h-2 w-3 rounded-sm" style={{ background: over ? "#E36511" : "#2C8FF9" }} />Đã dùng</p>
-        <p><i className="mr-1 inline-block h-2.5 w-0.5 bg-[#1C4C97] align-middle" />Số tháng lũy kế {elapsed != null ? `${Math.round(elapsed * 12)}/12 tháng (${pct(elapsed)})` : "—"}</p>
-        {e != null && <p className={over ? "font-semibold text-[#E36511]" : undefined}>{over ? "Nhanh hơn tiến độ" : "Trong tiến độ"}</p>}
+        <p><i className="mr-1 inline-block h-2.5 w-0.5 bg-[#1C4C97] align-middle" />Mốc {elapsed != null ? `${Math.round(elapsed * 12)}/12 tháng` : "—"}</p>
+        {e != null && (
+          <p className={over ? "font-semibold text-[#E36511]" : undefined}>
+            {over ? "Nhanh hơn tiến độ" : "Trong tiến độ"}{" "}
+            {nf(1).format(Math.abs((used ?? 0) - e) * 100)} điểm % ≈ {ty(Math.abs((used ?? 0) - e) * budget)}
+          </p>
+        )}
       </div>
     </div></div>
   );
@@ -936,7 +941,7 @@ export function CostStructurePage() {
           format={(n) => `${nf(1).format(n)}%`}
           change={null}
           icon={<Gauge className="size-4" />}
-          extra={<BudgetGauge used={kpi.pct_ns_nam} elapsed={kpi.pct_thoi_gian} />}
+          extra={<BudgetGauge used={kpi.pct_ns_nam} elapsed={kpi.pct_thoi_gian} budget={kpi.kh_nam} />}
           subMetrics={[
             { label: "Số tháng lũy kế", value: `${Math.round(kpi.pct_thoi_gian * 12)}/12 tháng (${pct(kpi.pct_thoi_gian)})` },
             { label: "Ngân sách năm", value: ty(kpi.kh_nam) },
