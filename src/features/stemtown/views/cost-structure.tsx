@@ -672,6 +672,9 @@ export function CostStructurePage() {
       r.kh = dk ? (num(o.kh) ?? 0) / dk : null;
       r.cumKh = dK ? cK / dK : null;
       r.cumTt = act && dT ? cT / dT : null;
+      // Đường so sánh: tổng chi phí thực hiện từng tháng (Biến phí + Định phí + …) và kế hoạch từng tháng; tháng chưa có kế hoạch thì lấy lũy kế kế hoạch chia theo số tháng.
+      r.tong = act && dtt ? (num(o.tt) ?? 0) / dtt : null;
+      r.khLine = (num(o.kh) ?? 0) > 0 ? r.kh : r.cumKh;
       return r;
     });
     const axis = unitMode === "value" ? shortLabel : dtMode ? (v: number) => `${Math.round(v * 100)}%` : (v: number) => (v >= 1e6 ? `${nf(1).format(v / 1e6)} tr` : `${Math.round(v / 1e3)}k`);
@@ -1003,7 +1006,7 @@ export function CostStructurePage() {
       <div className="flex min-w-0 flex-col gap-2.5">
       <Panel
         className="flex flex-col"
-        title="Chi phí theo tháng và lũy kế"
+        title="Chi phí theo tháng: thực hiện so với kế hoạch"
         code="CP-01"
         isEmpty={chartA.rows.length === 0}
         action={
@@ -1022,7 +1025,6 @@ export function CostStructurePage() {
             <CartesianGrid strokeDasharray="3 3" stroke={CHART_COLORS.grid} vertical={false} />
             <XAxis dataKey="thang" {...axisProps} />
             <YAxis {...axisProps} width={64} tickFormatter={chartA.axis} />
-            <YAxis yAxisId="r" orientation="right" {...axisProps} width={64} tickFormatter={chartA.axis} />
             <Tooltip content={mkTip({}, chartA.fmt)} />
             <Legend
               wrapperStyle={{ fontSize: 12, cursor: "pointer" }}
@@ -1047,11 +1049,27 @@ export function CostStructurePage() {
                 />
               </Bar>
             ))}
-            <Line yAxisId="r" dataKey="cumKh" name="Lũy kế KH" stroke="#E36511" strokeDasharray="5 4" strokeWidth={2} dot={false} connectNulls />
             <Line
-              yAxisId="r"
-              dataKey="cumTt"
-              name="Lũy kế thực hiện"
+              dataKey="khLine"
+              name="Kế hoạch"
+              stroke="#E36511"
+              strokeDasharray="5 4"
+              strokeWidth={2}
+              dot={{ r: 3, fill: "#fff", stroke: "#E36511", strokeWidth: 2, strokeDasharray: "0" }}
+              connectNulls
+              label={(q: { x?: number; y?: number; value?: unknown; index?: number }) =>
+                typeof q.value === "number" && q.x != null && q.y != null ? (
+                  <text key={q.index} x={q.x} y={q.y + 15} textAnchor="middle" fontSize={10} fontWeight={700} fill="#E36511" stroke="var(--card)" strokeWidth={3} paintOrder="stroke">
+                    {chartA.lab(q.value)}
+                  </text>
+                ) : (
+                  <g key={q.index} />
+                )
+              }
+            />
+            <Line
+              dataKey="tong"
+              name="Tổng chi phí thực hiện"
               stroke="#1C4C97"
               strokeWidth={2.5}
               dot={{ r: 3 }}
