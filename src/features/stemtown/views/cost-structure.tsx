@@ -161,7 +161,7 @@ function BudgetGauge({ used, elapsed }: { used: number | null | undefined; elaps
       </svg>
       <div className="text-[11px] leading-snug text-muted-foreground">
         <p><i className="mr-1 inline-block h-2 w-3 rounded-sm" style={{ background: over ? "#E36511" : "#2C8FF9" }} />Đã dùng</p>
-        <p><i className="mr-1 inline-block h-2.5 w-0.5 bg-[#1C4C97] align-middle" />Thời gian qua {elapsed != null ? `${Math.round(elapsed * 12)}/12 tháng (${pct(elapsed)})` : "—"}</p>
+        <p><i className="mr-1 inline-block h-2.5 w-0.5 bg-[#1C4C97] align-middle" />Số tháng lũy kế {elapsed != null ? `${Math.round(elapsed * 12)}/12 tháng (${pct(elapsed)})` : "—"}</p>
         {e != null && <p className={over ? "font-semibold text-[#E36511]" : undefined}>{over ? "Nhanh hơn tiến độ" : "Trong tiến độ"}</p>}
       </div>
     </div></div>
@@ -938,7 +938,7 @@ export function CostStructurePage() {
           icon={<Gauge className="size-4" />}
           extra={<BudgetGauge used={kpi.pct_ns_nam} elapsed={kpi.pct_thoi_gian} />}
           subMetrics={[
-            { label: "Thời gian đã qua", value: `${Math.round(kpi.pct_thoi_gian * 12)}/12 tháng (${pct(kpi.pct_thoi_gian)})` },
+            { label: "Số tháng lũy kế", value: `${Math.round(kpi.pct_thoi_gian * 12)}/12 tháng (${pct(kpi.pct_thoi_gian)})` },
             { label: "Ngân sách năm", value: ty(kpi.kh_nam) },
             {
               label: "Dự phóng cả năm",
