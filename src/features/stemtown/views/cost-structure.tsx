@@ -196,6 +196,59 @@ function RatioGauge({ value, max, mark, text, lines }: { value: number | null | 
   );
 }
 
+/** Một card gộp: Chi phí thực tế so với Doanh thu thực hiện (số tiền + % tương ứng + thanh so sánh). */
+function CostVsRevenueCard({ tt, kh, chenh, dt, pct: ratio, pctKh, ky }: { tt: number; kh: number; chenh: number; dt: number; pct: number | null; pctKh: number | null; ky: string }) {
+  const mx = Math.max(tt, dt, 1);
+  const over = ratio != null && pctKh != null && ratio > pctKh;
+  const col = over ? "#E36511" : "#2C8FF9";
+  const markPos = pctKh != null && dt > 0 ? Math.min(100, ((pctKh * dt) / mx) * 100) : null;
+  return (
+    <div className="flex flex-col rounded-xl border border-border bg-card p-4 shadow-xs md:col-span-2">
+      <div className="flex items-start justify-between gap-2">
+        <div>
+          <p className="text-sm font-medium text-muted-foreground">Chi phí thực tế so với doanh thu thực hiện</p>
+          <p className="text-[11px] text-muted-foreground">Kỳ: {ky}</p>
+        </div>
+        <span className="rounded-md bg-secondary p-1.5 text-secondary-foreground"><Wallet className="size-4" /></span>
+      </div>
+      <div className="mt-3 grid grid-cols-2 divide-x divide-border">
+        <div className="pr-4">
+          <p className="text-xs text-muted-foreground">Chi phí phát sinh (Số tiền)</p>
+          <p className="mt-1 text-2xl font-semibold tracking-tight text-primary">{ty(tt)}</p>
+          <div className="mt-2 grid gap-1 text-[11px]">
+            <div className="flex justify-between gap-2"><span className="text-muted-foreground">Kế hoạch cùng kỳ</span><span className="font-semibold text-primary">{ty(kh)}</span></div>
+            <div className="flex justify-between gap-2"><span className="text-muted-foreground">Chênh lệch</span><span className="font-semibold" style={{ color: chenh > 0 ? "var(--brand-accent)" : chenh < 0 ? GOOD : undefined }}>{sty(chenh)}</span></div>
+          </div>
+        </div>
+        <div className="pl-4">
+          <p className="text-xs text-muted-foreground">% tương ứng (CP / DT)</p>
+          <p className="mt-1 text-2xl font-semibold tracking-tight" style={{ color: col }}>{pct(ratio)}</p>
+          <div className="mt-2 grid gap-1 text-[11px]">
+            <div className="flex justify-between gap-2"><span className="text-muted-foreground">Kế hoạch</span><span className="font-semibold text-primary">{pct(pctKh)}</span></div>
+            <div className="flex justify-between gap-2"><span className="text-muted-foreground">Doanh thu thực hiện</span><span className="font-semibold text-primary">{ty(dt)}</span></div>
+          </div>
+        </div>
+      </div>
+      <div className="mt-auto grid gap-1.5 border-t border-dashed border-border pt-3 text-[11px]">
+        <div className="grid grid-cols-[88px_1fr_auto] items-center gap-2">
+          <span className="text-muted-foreground">Doanh thu</span>
+          <span className="relative h-3 rounded-sm bg-secondary"><i className="absolute inset-y-0 left-0 rounded-sm" style={{ width: `${(dt / mx) * 100}%`, background: "#88CBF1" }} /></span>
+          <span className="w-16 text-right font-semibold tabular-nums">{ty(dt)}</span>
+        </div>
+        <div className="grid grid-cols-[88px_1fr_auto] items-center gap-2">
+          <span className="text-muted-foreground">Chi phí</span>
+          <span className="relative h-3 rounded-sm bg-secondary">
+            <i className="absolute inset-y-0 left-0 rounded-sm" style={{ width: `${(tt / mx) * 100}%`, background: col }} />
+            {markPos != null && <i className="absolute -inset-y-0.5 w-0.5 bg-[#1C4C97]" style={{ left: `${markPos}%` }} title={`Chi phí theo tỷ lệ kế hoạch: ${pct(pctKh)} doanh thu`} />}
+          </span>
+          <span className="w-16 text-right font-semibold tabular-nums">{ty(tt)}</span>
+        </div>
+        <p className="text-muted-foreground">{markPos != null ? "Vạch xanh đậm: mức chi phí nếu đúng tỷ lệ CP/DT kế hoạch." : ""}{over ? " Tỷ lệ đang cao hơn kế hoạch." : ""}</p>
+      </div>
+    </div>
+  );
+}
+
 function Seg<T extends string>({ value, onChange, options }: { value: T; onChange: (v: T) => void; options: { k: T; l: string }[] }) {
   return (
     <div className="inline-flex overflow-hidden rounded-md border border-input text-xs">
@@ -865,28 +918,14 @@ export function CostStructurePage() {
 
       {/* KPI */}
       <div className="grid gap-2.5 md:grid-cols-2 xl:grid-cols-4">
-        <KpiCard
-          subSide
-          stack
-          label="Chi phí thực tế trong kỳ"
-          numeric={kpi.tong_tt}
-          format={(n) => ty(n)}
-          change={null}
-          icon={<Wallet className="size-4" />}
-          extra={
-            <RatioGauge
-              value={kpi.pct_th}
-              max={1.5}
-              mark={1}
-              text={pct(kpi.pct_th)}
-              lines={[{ label: "% thực hiện KH" }, { label: kpi.pct_th != null && kpi.pct_th > 1 ? "Vượt KH" : "Trong KH", strong: true }]}
-            />
-          }
-          subMetrics={[
-            { label: "% thực hiện KH", value: pct(kpi.pct_th) },
-            { label: "KH cùng kỳ", value: ty(kpi.tong_kh_ck) },
-            { label: "Chênh lệch", value: sty(kpi.chenh_lech), valueStyle: { color: lechColor(kpi.chenh_lech) } },
-          ]}
+        <CostVsRevenueCard
+          tt={kpi.tong_tt}
+          kh={kpi.tong_kh_ck}
+          chenh={kpi.chenh_lech}
+          dt={kpi.dt_tt}
+          pct={kpi.ty_le}
+          pctKh={kpi.ty_le_kh}
+          ky={kpi.ky}
         />
         <KpiCard
           subSide
@@ -928,29 +967,6 @@ export function CostStructurePage() {
             { label: "TT / KH linh hoạt", value: kpiBien ? `${ty(kpiBien.tt)} / ${ty(kpiBien.flex)}` : "—" },
             { label: "Biến phí / DT", value: kpiBien ? pct(kpiBien.pctDtTt) : "—" },
             { label: "Định phí so với KH", value: kpiDinh?.vsFlex == null ? "—" : `${kpiDinh.vsFlex > 0 ? "+" : ""}${pct(kpiDinh.vsFlex)}`, valueStyle: { color: warn(kpiDinh?.vsFlex ?? null) } },
-          ]}
-        />
-        <KpiCard
-          subSide
-          stack
-          label="Chi phí / doanh thu"
-          numeric={(kpi.ty_le ?? 0) * 100}
-          format={(n) => `${nf(1).format(n)}%`}
-          change={null}
-          icon={<Percent className="size-4" />}
-          extra={
-            <RatioGauge
-              value={kpi.ty_le}
-              max={Math.max(0.01, (kpi.ty_le_kh ?? kpi.ty_le ?? 0.5) * 1.5, (kpi.ty_le ?? 0) * 1.1)}
-              mark={kpi.ty_le_kh}
-              text={pct(kpi.ty_le)}
-              lines={[{ label: "CP / DT thực tế" }, { label: kpi.ty_le != null && kpi.ty_le_kh != null && kpi.ty_le > kpi.ty_le_kh ? "Cao hơn KH" : "Trong KH", strong: true }]}
-            />
-          }
-          subMetrics={[
-            { label: "Kế hoạch", value: pct(kpi.ty_le_kh) },
-            { label: "Doanh thu thực tế", value: ty(kpi.dt_tt) },
-            { label: "CP / lượt khách", value: vnd(d.unitAll.tt), hint: d.unitAll.kh ? `Kế hoạch ${vnd(d.unitAll.kh)}` : undefined },
           ]}
         />
       </div>
