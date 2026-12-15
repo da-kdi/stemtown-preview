@@ -1095,7 +1095,7 @@ export function CostStructurePage() {
         isEmpty={d.itemsList.length === 0}
       >
         <ResponsiveContainer width="100%" height={360}>
-          <BarChart data={d.itemsList.slice(0, 6)} barGap={3} barCategoryGap="14%" margin={{ top: 20, right: 8, left: 0, bottom: 0 }}>
+          <BarChart data={d.itemsList.slice(0, 6)} barGap={1} barCategoryGap="8%" margin={{ top: 20, right: 8, left: 0, bottom: 0 }}>
             <CartesianGrid strokeDasharray="3 3" stroke={CHART_COLORS.grid} vertical={false} />
             <XAxis
               dataKey="ten"
@@ -1137,9 +1137,10 @@ export function CostStructurePage() {
               }}
             />
             <Bar dataKey="tt" name="Chi phí kỳ này" fill="#1C4C97" cursor="pointer" radius={0} maxBarSize={44} onClick={(e: BridgeDatum) => drill(e)}>
-              <LabelList dataKey="tt" position="top" fontSize={10} fill="var(--foreground)" formatter={(v: unknown) => (typeof v === "number" ? lblV(v) : "")} />
+              <LabelList dataKey="tt" position="top" fontSize={9} fill="var(--foreground)" formatter={(v: unknown) => (typeof v === "number" ? lblV(v) : "")} />
             </Bar>
             <Bar dataKey="tt_truoc" name={d.prevLabel || "Kỳ trước"} hide={!d.prevLabel} legendType={d.prevLabel ? "square" : "none"} fill="#BFD9F2" cursor="pointer" radius={0} maxBarSize={44} onClick={(e: BridgeDatum) => drill(e)}>
+              <LabelList dataKey="tt_truoc" position="top" fontSize={9} fill="var(--muted-foreground)" formatter={(v: unknown) => (typeof v === "number" ? lblV(v) : "")} />
             </Bar>
             <Legend wrapperStyle={{ fontSize: 12 }} />
           </BarChart>
