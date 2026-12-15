@@ -730,9 +730,26 @@ export function CostStructurePage() {
             {data.map((r) => (
               <Cell key={r.thang} fillOpacity={thang && r.thang !== thang ? 0.3 : 1} />
             ))}
-            <LabelList dataKey="tt" position="top" fontSize={10} fill="var(--foreground)" formatter={(v: unknown) => (typeof v === "number" ? (pctMode ? pct(v) : lblV(v)) : "")} />
+            <LabelList dataKey="tt" position="insideBottom" fontSize={9} fontWeight={600} fill="#fff" formatter={(v: unknown) => (typeof v === "number" ? (pctMode ? pct(v) : lblV(v)) : "")} />
           </Bar>
-          <Line dataKey="kh" name="Kế hoạch" stroke="#8C9199" strokeDasharray="5 4" strokeWidth={2} dot={false} connectNulls={false} />
+          <Line
+            dataKey="kh"
+            name="Kế hoạch"
+            stroke="#8C9199"
+            strokeDasharray="5 4"
+            strokeWidth={2}
+            dot={{ r: 3, fill: "#fff", stroke: "#8C9199", strokeWidth: 2, strokeDasharray: "0" }}
+            connectNulls={false}
+            label={(q: { x?: number; y?: number; value?: unknown; index?: number }) =>
+              typeof q.value === "number" && q.x != null && q.y != null ? (
+                <text key={q.index} x={q.x} y={q.y - 9} textAnchor="middle" fontSize={9} fontWeight={600} fill="#6B7280" stroke="var(--card)" strokeWidth={3} paintOrder="stroke">
+                  {pctMode ? pct(q.value) : lblV(q.value)}
+                </text>
+              ) : (
+                <g key={q.index} />
+              )
+            }
+          />
         </ComposedChart>
       </ResponsiveContainer>
     );
