@@ -201,6 +201,8 @@ function CostVsRevenueCard({ tt, kh, chenh, dt, pct: ratio, pctKh, ky }: { tt: n
   const mx = Math.max(tt, dt, 1);
   const over = ratio != null && pctKh != null && ratio > pctKh;
   const col = over ? "#E36511" : "#2C8FF9";
+  const tipDt = `Doanh thu thực hiện: ${ty(dt)}\nChi phí thực hiện bằng ${pct(ratio)} doanh thu (kế hoạch ${pct(pctKh)})`;
+  const tipCp = `Chi phí thực hiện: ${ty(tt)}\n% tương ứng (CPTH / DTTH): ${pct(ratio)}\n% kế hoạch (CP / DT KH): ${pct(pctKh)}\n% thực hiện so với KH chi phí: ${pct(kh ? tt / kh : null)}`;
   const markPos = pctKh != null && dt > 0 ? Math.min(100, ((pctKh * dt) / mx) * 100) : null;
   return (
     <div className="flex flex-col rounded-xl border border-border bg-card p-4 shadow-xs md:col-span-2">
@@ -232,14 +234,14 @@ function CostVsRevenueCard({ tt, kh, chenh, dt, pct: ratio, pctKh, ky }: { tt: n
       <div className="mt-auto grid gap-1.5 border-t border-dashed border-border pt-3 text-[11px]">
         <div className="grid grid-cols-[88px_1fr_auto] items-center gap-2">
           <span className="text-muted-foreground">Doanh thu</span>
-          <span className="relative h-3 rounded-sm bg-secondary"><i className="absolute inset-y-0 left-0 rounded-sm" style={{ width: `${(dt / mx) * 100}%`, background: "#88CBF1" }} /></span>
+          <span className="relative h-3 rounded-sm bg-secondary" title={tipDt}><i className="absolute inset-y-0 left-0 rounded-sm" style={{ width: `${(dt / mx) * 100}%`, background: "#88CBF1" }} /></span>
           <span className="w-16 text-right font-semibold tabular-nums">{ty(dt)}</span>
         </div>
         <div className="grid grid-cols-[88px_1fr_auto] items-center gap-2">
           <span className="text-muted-foreground">Chi phí</span>
-          <span className="relative h-3 rounded-sm bg-secondary">
+          <span className="relative h-3 rounded-sm bg-secondary" title={tipCp}>
             <i className="absolute inset-y-0 left-0 rounded-sm" style={{ width: `${(tt / mx) * 100}%`, background: col }} />
-            {markPos != null && <i className="absolute -inset-y-0.5 w-0.5 bg-[#1C4C97]" style={{ left: `${markPos}%` }} title={`Chi phí theo tỷ lệ kế hoạch: ${pct(pctKh)} doanh thu`} />}
+            {markPos != null && <i className="absolute -inset-y-0.5 w-0.5 bg-[#1C4C97]" style={{ left: `${markPos}%` }} title={`Vạch kế hoạch: nếu đúng tỷ lệ CP/DT kế hoạch (${pct(pctKh)}) thì chi phí = ${ty((pctKh ?? 0) * dt)}\n${tipCp}`} />}
           </span>
           <span className="w-16 text-right font-semibold tabular-nums">{ty(tt)}</span>
         </div>
