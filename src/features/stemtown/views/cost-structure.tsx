@@ -213,7 +213,7 @@ function CostVsRevenueCard({ tt, kh, chenh, dt, pct: ratio, pctKh, ky }: { tt: n
       </div>
       <div className="mt-3 grid grid-cols-2 divide-x divide-border">
         <div className="pr-4">
-          <p className="text-xs text-muted-foreground">Chi phí phát sinh (Số tiền)</p>
+          <p className="text-xs text-muted-foreground">Chi phí phát sinh</p>
           <p className="mt-1 text-2xl font-semibold tracking-tight text-primary">{ty(tt)}</p>
           <div className="mt-2 grid gap-1 text-[11px]">
             <div className="flex justify-between gap-2"><span className="text-muted-foreground">Kế hoạch cùng kỳ</span><span className="font-semibold text-primary">{ty(kh)}</span></div>
