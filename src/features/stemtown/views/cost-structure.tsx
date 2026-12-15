@@ -221,7 +221,7 @@ function CostVsRevenueCard({ tt, kh, chenh, dt, pct: ratio, pctKh, ky }: { tt: n
           </div>
         </div>
         <div className="pl-4">
-          <p className="text-xs text-muted-foreground">% tương ứng (CP / DT)</p>
+          <p className="text-xs text-muted-foreground">% tương ứng (CPTH / DTTH)</p>
           <p className="mt-1 text-2xl font-semibold tracking-tight" style={{ color: col }}>{pct(ratio)}</p>
           <div className="mt-2 grid gap-1 text-[11px]">
             <div className="flex justify-between gap-2"><span className="text-muted-foreground">Kế hoạch</span><span className="font-semibold text-primary">{pct(pctKh)}</span></div>
