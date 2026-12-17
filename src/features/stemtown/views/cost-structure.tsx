@@ -1,5 +1,5 @@
 import { useCan } from "@/features/stemtown/lib/access";
-import { ArrowUpToLine, Database, Download, FileSpreadsheet, Gauge, Percent, RotateCcw, Upload, Wallet } from "lucide-react";
+import { ArrowUpToLine, Database, Download, FileSpreadsheet, Gauge, Landmark, Percent, RotateCcw, Upload, Wallet } from "lucide-react";
 import { Fragment, useMemo, useRef, useState } from "react";
 import {
   Bar,
@@ -40,6 +40,7 @@ import {
   type RevRow,
   draftClass,
 } from "@/features/stemtown/lib/cost-data";
+import { ACCT_DEFAULTS, parseAccountingFile, type AcctOptions, type AcctResult } from "@/features/stemtown/lib/cost-accounting-import";
 import { CostFormTable } from "@/features/stemtown/views/cost-form-table";
 import { cn } from "@/lib/utils";
 
@@ -60,6 +61,13 @@ const COLOR: Record<string, string> = {
   "CHI PHÍ LƯƠNG VÀ PHÚC LỢI": "#1C4C97",
   "CHI PHÍ KHẤU HAO PHÂN BỔ": "#F2A774",
   "CHI PHÍ TÀI CHÍNH": "#8C9199",
+  // Cấu trúc theo sheet Code của Tài chính (import file kế toán)
+  "HOẠT ĐỘNG BÁN HÀNG": "#E36511",
+  "NGHIÊN CỨU PHÁT TRIỂN": "#5C7FB3",
+  "CÔNG NGHỆ": "#B8D9F7",
+  "LƯƠNG PHÚC LỢI & NHÂN SỰ": "#1C4C97",
+  "KHẤU HAO VÀ PHÂN BỔ": "#F2A774",
+  "CHI PHÍ KHÁC": "#6B7280",
 };
 const col = (n: string) => COLOR[n] ?? "#2C8FF9";
 const GOOD = "#1E8E5A";
@@ -309,6 +317,8 @@ export function CostStructurePage() {
   const [filters, setFilters] = useState<Filters>(defaultFilters);
   const [status, setStatus] = useState<{ kind: "ok" | "error"; text: string } | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
+  const acctRef = useRef<HTMLInputElement>(null);
+  const [acct, setAcct] = useState<{ file: File; opt: AcctOptions; res: AcctResult | null } | null>(null);
   const COST = data.chiPhi;
   const REV = data.doanhThu;
   const [nhom, setNhom] = useState("");
@@ -826,9 +836,37 @@ export function CostStructurePage() {
       setStatus({ kind: "error", text: err instanceof Error ? err.message : "Không đọc được file." });
     }
   }
+  /** Import file kế toán (sheet Code + Data chi phí tổng + CCDC + CPTT + TSCĐ). */
+  async function runAcct(file: File, opt: AcctOptions) {
+    try {
+      const prev = imported ? data.doanhThu : [];
+      const res = await parseAccountingFile(file, opt, prev);
+      setAcct({ file, opt, res });
+      setData(res.data);
+      saveData(res.data);
+      setImported(true);
+      setNhom("");
+      setMuc("");
+      setThang("");
+      setStatus({
+        kind: "ok",
+        text: `Đã map "${file.name}": ${res.months} tháng có sổ cái, ${res.leaves} khoản mục theo sheet Code.${res.warnings.length ? ` Lưu ý: ${res.warnings.join(" ")}` : ""}`,
+      });
+    } catch (err) {
+      setAcct((a) => (a ? { ...a, res: null } : a));
+      setStatus({ kind: "error", text: err instanceof Error ? err.message : "Không đọc được file kế toán." });
+    }
+  }
+  const setAcctOpt = (patch: Partial<AcctOptions>) => {
+    if (!acct) return;
+    const opt = { ...acct.opt, ...patch };
+    setAcct({ ...acct, opt });
+    void runAcct(acct.file, opt);
+  };
   function resetSample() {
     clearSaved();
     setData(SAMPLE);
+    setAcct(null);
     setImported(false);
     setStatus({ kind: "ok", text: "Đã quay về dữ liệu mẫu." });
   }
@@ -870,7 +908,7 @@ export function CostStructurePage() {
       title="Cấu trúc chi phí"
       description=""
       tableView={<CostFormTable rows={COST} />}
-      badge={imported ? "Dữ liệu đã nhập" : "Dữ liệu mẫu – form gốc chưa có số liệu"}
+      badge={acct?.res ? "Dữ liệu kế toán đã map theo sheet Code" : imported ? "Dữ liệu đã nhập" : "Dữ liệu mẫu – form gốc chưa có số liệu"}
       actions={
         <>
         <input
@@ -884,6 +922,17 @@ export function CostStructurePage() {
             e.target.value = "";
           }}
         />
+        <input
+          ref={acctRef}
+          type="file"
+          accept=".xlsx,.xls"
+          className="hidden"
+          onChange={(e) => {
+            const f = e.target.files?.[0];
+            if (f) void runAcct(f, acct?.opt ?? ACCT_DEFAULTS);
+            e.target.value = "";
+          }}
+        />
         {canDl && (
           <Button variant="outline" size="sm" onClick={() => downloadCostTemplate()}>
             <FileSpreadsheet className="size-4" /> Template Excel
@@ -892,6 +941,11 @@ export function CostStructurePage() {
         {canImp && (
           <Button size="sm" onClick={() => fileRef.current?.click()}>
             <Upload className="size-4" /> Import Excel
+          </Button>
+        )}
+        {canImp && (
+          <Button size="sm" onClick={() => acctRef.current?.click()}>
+            <Landmark className="size-4" /> Import file kế toán
           </Button>
         )}
         {canDl && (
@@ -915,6 +969,55 @@ export function CostStructurePage() {
         onRemoveCrossFilter={removeChip}
         onClearCrossFilter={() => (setNhom(""), setMuc(""), setThang(""))}
       />
+
+      {acct && (
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 rounded-md border bg-muted/30 px-3 py-2 text-xs">
+          <span className="font-semibold">Tùy chọn map file kế toán</span>
+          <label className="flex items-center gap-1.5">
+            Khu vực
+            <input
+              className="h-7 w-20 rounded border bg-background px-1.5"
+              defaultValue={acct.opt.khuVuc}
+              onBlur={(e) => e.target.value.trim() !== acct.opt.khuVuc && setAcctOpt({ khuVuc: e.target.value.trim() })}
+              onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
+            />
+          </label>
+          <label className="flex items-center gap-1.5">
+            DATA sổ cái
+            <select
+              className="h-7 rounded border bg-background px-1"
+              value={acct.opt.loaiData}
+              onChange={(e) => setAcctOpt({ loaiData: e.target.value as AcctOptions["loaiData"] })}
+            >
+              <option value="TC">TC</option>
+              <option value="QT">QT</option>
+              <option value="ALL">Tất cả</option>
+            </select>
+          </label>
+          <label className="flex items-center gap-1.5">
+            <input type="checkbox" checked={acct.opt.congNgoai7} onChange={(e) => setAcctOpt({ congNgoai7: e.target.checked })} />
+            Cộng khoản ngoài 7.x từ CCDC / CPTT / TSCĐ
+          </label>
+          <label className="flex items-center gap-1.5">
+            <input type="checkbox" checked={acct.opt.daoDauDoanhThu} onChange={(e) => setAcctOpt({ daoDauDoanhThu: e.target.checked })} />
+            Đảo dấu doanh thu
+          </label>
+          {acct.res && acct.res.unmapped.length > 0 && (
+            <details className="w-full">
+              <summary className="cursor-pointer text-[var(--brand-accent)]">
+                ⚠ {acct.res.unmapped.length} dòng có số nhưng chưa map được code (không tính vào cấu trúc)
+              </summary>
+              <ul className="mt-1 max-h-40 overflow-auto pl-4">
+                {acct.res.unmapped.slice(0, 60).map((u, i) => (
+                  <li key={i}>
+                    {u.nguon} · dòng {u.dong} · {u.ten} · {u.so_tien.toLocaleString("vi-VN")}
+                  </li>
+                ))}
+              </ul>
+            </details>
+          )}
+        </div>
+      )}
 
       {status && (
         <p className={cn("text-xs", status.kind === "ok" ? "text-muted-foreground" : "text-destructive")}>{status.text}</p>

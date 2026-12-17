@@ -129,7 +129,7 @@ const COL0 = 4; // cột A=Cấp, B=Khoản mục, C=Ghi chú, D=Phân loại, E
 const FIRST_ROW = 5; // 0-based: dòng Excel 6 trở đi là dữ liệu
 
 const colName = (c: number) => XLSX.utils.encode_col(c);
-const num = (v: unknown): number | null => {
+export const num = (v: unknown): number | null => {
   if (v === null || v === undefined || v === "") return null;
   if (typeof v === "number") return isFinite(v) ? v : null;
   const s = String(v).trim().replace(/\s/g, "");
