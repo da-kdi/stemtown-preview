@@ -127,7 +127,11 @@ type Grid = unknown[][];
 const gridOf = (wb: XLSX.WorkBook, want: string): Grid | null => {
   const name = wb.SheetNames.find((n) => nk(n) === nk(want));
   const ws = name ? wb.Sheets[name] : undefined;
-  return ws ? XLSX.utils.sheet_to_json<unknown[]>(ws, { header: 1, raw: true, defval: null, range: 0 }) : null;
+  if (!ws) return null;
+  const g = XLSX.utils.sheet_to_json<unknown[]>(ws, { header: 1, raw: true, defval: null, range: 0 });
+  // sheet bắt đầu ở cột B trở đi: đệm để chỉ số cột trùng chữ cột Excel (A = 0)
+  const c0 = ws["!ref"] ? XLSX.utils.decode_range(ws["!ref"]).s.c : 0;
+  return c0 > 0 ? g.map((r) => [...Array.from({ length: c0 }, () => null), ...(r ?? [])]) : g;
 };
 /** Dòng tiêu đề: dòng đầu (trong 12 dòng đầu) chứa đủ các nhãn. Trả về chỉ số cột theo từng nhãn. */
 function findHeader(g: Grid, labels: string[]): { row: number; col: number[] } | null {

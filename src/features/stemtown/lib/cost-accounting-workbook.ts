@@ -24,7 +24,7 @@ const nkk = (s: string) => s.normalize("NFC").replace(/\s+/g, " ").trim().toLowe
 const serial = (m: number) => Date.UTC(2026, 6 + m, 1) / 86400000 + 25569;
 const zeros = () => Array.from({ length: 12 }, () => 0);
 
-type Cell = { t: "n" | "s"; v: number | string; f?: string; z?: string };
+type Cell = { t: "n" | "s"; v: number | string; f?: string; z?: string; F?: string };
 class Sheet {
   ws: XLSX.WorkSheet = {};
   maxR = 0;
@@ -43,7 +43,7 @@ class Sheet {
   }
 }
 
-export function buildOutputSheets(M: AcctModel): { cs: XLSX.WorkSheet; mp: XLSX.WorkSheet } {
+export function buildOutputSheets(M: AcctModel, codeWs?: XLSX.WorkSheet): { cs: XLSX.WorkSheet; mp: XLSX.WorkSheet } {
   const { opt } = M;
   const LOAI = opt.loaiData === "ALL" ? "*" : opt.loaiData;
   const TOG = opt.congNgoai7 ? 1 : 0;
@@ -94,25 +94,20 @@ export function buildOutputSheets(M: AcctModel): { cs: XLSX.WorkSheet; mp: XLSX.
     alBy[f.src]!.set(lc(f.name), a);
   }
 
-  /* ---------- cấu trúc ---------- */
-  const nodeBy = new Map(M.nodes.map((n) => [n.code, n] as const));
-  const effCls = (c: string): string => {
-    const n = nodeBy.get(c);
-    return !n ? "" : (n.own ?? (n.parent ? effCls(n.parent) : "")) || "";
-  };
-  type CRow = { code: string; name: string; srcRow: number | null; kind: "rev" | "node" | "totRev" | "totCost" | "net"; r: number };
-  const crows: CRow[] = [];
-  let rr = CS_FIRST;
-  for (const v of M.rev) crows.push({ code: v.code, name: v.name, srcRow: v.row, kind: "rev", r: rr++ });
-  const revFirst = CS_FIRST;
-  const revLast = rr - 1;
-  crows.push({ code: "", name: "TỔNG DOANH THU", srcRow: null, kind: "totRev", r: rr++ });
-  for (const n of M.nodes) crows.push({ code: n.code, name: n.name, srcRow: n.row, kind: "node", r: rr++ });
-  crows.push({ code: "", name: "TỔNG CHI PHÍ", srcRow: null, kind: "totCost", r: rr++ });
-  crows.push({ code: "", name: "DOANH THU − CHI PHÍ", srcRow: null, kind: "net", r: rr++ });
-  const lastStruct = rr - 1;
-  const rowOf = new Map(crows.filter((c) => c.code).map((c) => [c.code, c.r] as const));
-  const classOfCode = (c: string) => (nodeBy.has(c) ? effCls(c) : "");
+  /* ---------- cấu trúc: đúng từng dòng của bảng trái sheet Code ---------- */
+  const codeRowsAll = [...M.nodes.map((n) => n.row), ...M.rev.map((v) => v.row)];
+  const rMin = Math.min(...codeRowsAll);
+  const rMax = Math.max(...codeRowsAll);
+  const csRow = (r: number) => CS_FIRST + r - rMin;
+  const lastStruct = csRow(rMax);
+  const cellStr = (col: string, r: number) => String((codeWs?.[`${col}${r}`] as XLSX.CellObject | undefined)?.v ?? "").trim();
+  const srows = Array.from({ length: rMax - rMin + 1 }, (_, i) => {
+    const r = rMin + i;
+    return { r, code: cellStr(lay.codeCol, r), name: cellStr(lay.nameCol, r), own: cellStr(lay.clsCol, r) };
+  });
+  const ownBy = new Map(srows.filter((x) => x.code).map((x) => [x.code, x.own] as const));
+  const parentOf = (c: string) => (c.includes(".") ? c.slice(0, c.lastIndexOf(".")) : "");
+  const classOfCode = (c: string) => (!c || !ownBy.has(c) ? "" : ownBy.get(c) || ownBy.get(parentOf(c)) || ownBy.get(parentOf(parentOf(c))) || "");
 
   /* ---------- Map code: giá trị ---------- */
   const blk = { led: 3, ccdc: 15, cptt: 27, tscd: 39, use: 51 };
@@ -134,13 +129,15 @@ export function buildOutputSheets(M: AcctModel): { cs: XLSX.WorkSheet; mp: XLSX.
       }),
     );
   });
-  const direct = (code: string, m: number) => names.reduce((s, nm, i) => (nm.code === code ? s + (useV[i]![m] ?? 0) : s), 0);
-  const total = (code: string, m: number): number => direct(code, m) + (nodeBy.get(code)?.kids ?? []).reduce((s, k) => s + total(k, m), 0);
+  const rollup = (code: string, m: number) =>
+    code ? names.reduce((sum, nm, i) => (nm.code === code || nm.code.startsWith(code + ".") ? sum + (useV[i]![m] ?? 0) : sum), 0) : 0;
 
   /* ================= Sheet Map code ================= */
+  const AL = 64; // cột BM: bảng alias (tên lệch dạng Unicode → tên chuẩn)
+  const aliasLast = 6 + Math.max(alias.length, 10) + 10;
   const mp = new Sheet();
   mp.txt(1, 0, "Map: tên kế toán (Mã thống kê / Mã phí) → code tài chính, và số theo tháng của từng nguồn");
-  mp.txt(2, 0, "Code lấy từ bảng K:L của sheet Code. Tên kế toán mới: thêm một dòng ở cột A rồi copy công thức các cột B→BK xuống. Dòng 4 phải bằng 0; khác 0 nghĩa là có số nhưng tên chưa có trong cột A.");
+  mp.txt(2, 0, "Mỗi cột chỉ có MỘT công thức mảng ở dòng " + FIRST + " (ô đầu cột), tự chạy xuống hết cột (như ARRAYFORMULA). Tên kế toán mới: gõ thêm ở cột A, không cần kéo công thức. Dòng 4 phải bằng 0.");
   mp.txt(4, 0, "Chưa map (tổng nguồn − tổng đã map)");
   mp.txt(5, 0, "Tên kế toán (Mã thống kê / Mã phí)");
   mp.txt(5, 1, "Code TC");
@@ -150,38 +147,62 @@ export function buildOutputSheets(M: AcctModel): { cs: XLSX.WorkSheet; mp: XLSX.
     mp.txt(3, c0, t);
     for (let m = 0; m < 12; m++) mp.n(5, c0 + m, serial(m), `${CS}${L(3 + m)}$8`, MON);
   }
+  mp.txt(3, AL, "BẢNG ALIAS (tên kế toán viết lệch dạng Unicode / khoảng trắng)");
+  mp.txt(5, AL, "Tên lệch");
+  mp.txt(5, AL + 1, "Tên chuẩn trong Code!K");
+  mp.txt(5, AL + 2, "Code");
+  for (let i = 6; i <= aliasLast; i++) {
+    const a = alias[i - 6];
+    mp.txt(i, AL, a ? a.name : "");
+    mp.txt(i, AL + 1, a ? a.canon : "");
+    mp.txt(i, AL + 2, a ? a.code : "", `IF(${L(AL + 1)}${i}="","",IFERROR(""&VLOOKUP(${L(AL + 1)}${i},${CODE}$${lay.kCol}$${lay.r1}:$${lay.lCol}$${lay.r2},2,0),""))`);
+  }
   const kvRef = `${CS}$C$3`;
   const loaiRef = `${CS}$C$4`;
-  const csClsRng = `${CS}$C$${CS_FIRST}:$C$${lastStruct}`;
-  const csCodeRng = `${CS}$A$${CS_FIRST}:$A$${lastStruct}`;
-  const codeIdx = (i: number) => `IFERROR(INDEX(${CODE}$${lay.lCol}$${lay.r1}:$${lay.lCol}$${lay.r2},MATCH($A${i},${CODE}$${lay.kCol}$${lay.r1}:$${lay.kCol}$${lay.r2},0)),"")`;
+  const aliasRng = `$${L(AL)}$6:$${L(AL + 2)}$${aliasLast}`;
+  const A_ = `$A$${FIRST}:$A$${LAST}`;
+  const B_ = `$B$${FIRST}:$B$${LAST}`;
+  const colR = (c: number) => `${L(c)}$${FIRST}:${L(c)}$${LAST}`;
+  const arr = (r: number, c: number, v: number | string, f: string, z?: string) => {
+    // ô đầu của công thức mảng
+    mp.set(r, c, { t: typeof v === "number" ? "n" : "s", v, f, ...(typeof v === "number" ? { z: z ?? NUM } : {}), F: `${L(c)}${FIRST}:${L(c)}${LAST}` } as Cell);
+  };
+  const fill = (r: number, c: number, v: number | string) => mp.set(r, c, { t: typeof v === "number" ? "n" : "s", v, ...(typeof v === "number" ? { z: NUM } : {}) });
   for (let i = FIRST; i <= LAST; i++) {
-    const k = i - FIRST;
-    const nm = names[k];
+    const nm = names[i - FIRST];
     if (nm) mp.txt(i, 0, nm.name);
-    mp.txt(i, 1, nm ? nm.code : "", nm ? (nm.canon ? `B${canonRow.get(lc(nm.canon))}` : codeIdx(i)) : `IF($A${i}="","",${codeIdx(i)})`);
-    mp.txt(i, 2, nm ? classOfCode(nm.code) : "", `IFERROR(INDEX(${csClsRng},MATCH($B${i},${csCodeRng},0)),"")`);
-    for (let m = 0; m < 12; m++) {
-      const dC = L(blk.led + m);
-      const parts = [rng(led.sheet, led.amtCol!, led.r1, led.r2), rng(led.sheet, led.nameCol, led.r1, led.r2), `$A${i}`];
-      if (led.siteCol) parts.push(rng(led.sheet, led.siteCol, led.r1, led.r2), kvRef);
-      if (led.dataCol) parts.push(rng(led.sheet, led.dataCol, led.r1, led.r2), loaiRef);
-      const per = rng(led.sheet, led.perCol!, led.r1, led.r2);
-      parts.push(per, `">="&${dC}$5`, per, `"<="&EOMONTH(${dC}$5,0)`);
-      mp.n(i, blk.led + m, nm ? (ledV[k]![m] ?? 0) : 0, `IF($A${i}="",0,SUMIFS(${parts.join(",")}))`);
-      (["ccdc", "cptt", "tscd"] as const).forEach((key, si) => {
-        const s = M.srcs.alloc[si];
-        const c = L(blk[key] + m);
-        if (!s) { mp.n(i, blk[key] + m, 0); return; }
-        const body = `SUMIFS(INDEX(${q(s.sheet)}$A$${s.r1}:$${s.lastCol}$${s.r2},0,MATCH(${c}$5,${q(s.sheet)}$A$${s.hdr}:$${s.lastCol}$${s.hdr},0)),${rng(s.sheet, s.nameCol, s.r1, s.r2)},$A${i},${rng(s.sheet, s.branchCol, s.r1, s.r2)},${kvRef})`;
-        mp.n(i, blk[key] + m, nm ? (alV[si]![k]![m] ?? 0) : 0, `IF($A${i}="",0,IFERROR(${body},0))`);
-      });
-      const [d, p, qq, t] = [L(blk.led + m), L(blk.ccdc + m), L(blk.cptt + m), L(blk.tscd + m)];
-      mp.n(
-        i, blk.use + m, nm ? (useV[k]![m] ?? 0) : 0,
-        `IF(OR($B${i}="",${CS}${L(3 + m)}$7=0),0,IF(LEFT($B${i},2)="7.",${p}${i}+${qq}${i}+${t}${i},${d}${i}+${CS}$C$5*(${p}${i}+${qq}${i}+${t}${i}))*IF(LEFT($B${i},1)="A",${CS}$C$6,1))`,
-      );
+  }
+  const putCol = (c: number, f: string, get: (k: number) => number | string) => {
+    for (let i = FIRST; i <= LAST; i++) {
+      const v = get(i - FIRST);
+      if (i === FIRST) arr(i, c, v, f);
+      else fill(i, c, v);
     }
+  };
+  putCol(1, `IF(${A_}="","",IFERROR(""&VLOOKUP(${A_},${CODE}$${lay.kCol}$${lay.r1}:$${lay.lCol}$${lay.r2},2,0),IFERROR(""&VLOOKUP(${A_},${aliasRng},3,0),"")))`, (k) => names[k]?.code ?? "");
+  putCol(2, `IF(${B_}="","",IFERROR(VLOOKUP(${B_},${CS}$A$${CS_FIRST}:$C$${lastStruct},3,0),""))`, (k) => classOfCode(names[k]?.code ?? ""));
+  for (let m = 0; m < 12; m++) {
+    const dC = L(blk.led + m);
+    const parts = [rng(led.sheet, led.amtCol!, led.r1, led.r2), rng(led.sheet, led.nameCol, led.r1, led.r2), A_];
+    if (led.siteCol) parts.push(rng(led.sheet, led.siteCol, led.r1, led.r2), kvRef);
+    if (led.dataCol) parts.push(rng(led.sheet, led.dataCol, led.r1, led.r2), loaiRef);
+    const per = rng(led.sheet, led.perCol!, led.r1, led.r2);
+    parts.push(per, `">="&${dC}$5`, per, `"<="&EOMONTH(${dC}$5,0)`);
+    putCol(blk.led + m, `IF(${A_}="",0,SUMIFS(${parts.join(",")}))`, (k) => (names[k] ? (ledV[k]![m] ?? 0) : 0));
+    (["ccdc", "cptt", "tscd"] as const).forEach((key, si) => {
+      const s = M.srcs.alloc[si];
+      const c = L(blk[key] + m);
+      if (!s) { putCol(blk[key] + m, "0", () => 0); return; }
+      const body = `SUMIFS(INDEX(${q(s.sheet)}$A$${s.r1}:$${s.lastCol}$${s.r2},0,MATCH(${c}$5,${q(s.sheet)}$A$${s.hdr}:$${s.lastCol}$${s.hdr},0)),${rng(s.sheet, s.nameCol, s.r1, s.r2)},${A_},${rng(s.sheet, s.branchCol, s.r1, s.r2)},${kvRef})`;
+      putCol(blk[key] + m, `IF(${A_}="",0,IFERROR(${body},0))`, (k) => (names[k] ? (alV[si]![k]![m] ?? 0) : 0));
+    });
+    const [p, qq, t] = [colR(blk.ccdc + m), colR(blk.cptt + m), colR(blk.tscd + m)];
+    const d = colR(blk.led + m);
+    putCol(
+      blk.use + m,
+      `(${B_}<>"")*(${CS}${L(3 + m)}$7=1)*IF(LEFT(${B_},2)="7.",${p}+${qq}+${t},${d}+${CS}$C$5*(${p}+${qq}+${t}))*IF(LEFT(${B_},1)="A",${CS}$C$6,1)`,
+      (k) => (names[k] ? (useV[k]![m] ?? 0) : 0),
+    );
   }
   // dòng 4: kiểm tra chưa map
   for (let m = 0; m < 12; m++) {
@@ -201,8 +222,7 @@ export function buildOutputSheets(M: AcctModel): { cs: XLSX.WorkSheet; mp: XLSX.
       mp.n(4, blk[key] + m, (totAl[si]![m] ?? 0) - sumA, `IFERROR(SUMIFS(INDEX(${q(s.sheet)}$A$${s.r1}:$${s.lastCol}$${s.r2},0,MATCH(${c}$5,${q(s.sheet)}$A$${s.hdr}:$${s.lastCol}$${s.hdr},0)),${rng(s.sheet, s.branchCol, s.r1, s.r2)},${kvRef}),0)-SUM(${c}${FIRST}:${c}${LAST})`);
     });
   }
-  const mpWidths = [62, 9, 7, ...Array.from({ length: 60 }, () => 13)];
-  const mpWs = mp.done(mpWidths);
+  const mpWs = mp.done([62, 9, 7, ...Array.from({ length: 60 }, () => 13), 4, 40, 40, 10]);
 
   /* ================= Sheet Cấu trúc CP ================= */
   const cs = new Sheet();
@@ -219,10 +239,13 @@ export function buildOutputSheets(M: AcctModel): { cs: XLSX.WorkSheet; mp: XLSX.
     else cs.txt(r, 2, val);
     cs.txt(r, 3, note);
   }
+  cs.txt(2, 0, "Mỗi cột có MỘT công thức mảng ở dòng " + CS_FIRST + " (ô đầu cột), tự chạy cho cả cột (như ARRAYFORMULA). Dòng khớp từng dòng bảng trái sheet Code.");
   cs.txt(7, 1, "Tháng có sổ cái (1 = đã chốt, 0 = chưa có dòng nào)");
   cs.txt(8, 0, "Code");
   cs.txt(8, 1, "Tên khoản mục");
   cs.txt(8, 2, "VC/FC");
+  cs.txt(8, 16, "VC/FC riêng (Code!" + lay.clsCol + ")");
+  cs.txt(8, 17, "Code cha");
   for (let m = 0; m < 12; m++) {
     const c = L(3 + m);
     cs.n(8, 3 + m, serial(m), m === 0 ? undefined : `EDATE(${L(2 + m)}8,1)`, MON);
@@ -234,48 +257,65 @@ export function buildOutputSheets(M: AcctModel): { cs: XLSX.WorkSheet; mp: XLSX.
     cs.n(7, 3 + m, flag[m] ?? 0, `IF(COUNTIFS(${parts.join(",")})>0,1,0)`, "0");
   }
   cs.txt(8, 15, "Cả năm");
-  const val = (c: CRow, m: number): number => {
-    if (c.kind === "rev") return direct(c.code, m);
-    if (c.kind === "node") return total(c.code, m);
-    if (c.kind === "totRev") return M.rev.reduce((s, v) => s + direct(v.code, m), 0);
-    const top = M.nodes.filter((n) => n.level === 1);
-    const cost = top.reduce((s, n) => s + total(n.code, m), 0);
-    return c.kind === "totCost" ? cost : M.rev.reduce((s, v) => s + direct(v.code, m), 0) - cost;
+  const S1 = CS_FIRST;
+  const rangeA = `$A$${S1}:$A$${lastStruct}`;
+  const csArr = (c: number, f: string, get: (i: number) => number | string, z?: string) => {
+    srows.forEach((_, i) => {
+      const r = S1 + i;
+      const v = get(i);
+      const cell = { t: typeof v === "number" ? "n" : "s", v, ...(typeof v === "number" ? { z: z ?? NUM } : {}), ...(i === 0 ? { f, F: `${L(c)}${S1}:${L(c)}${lastStruct}` } : {}) } as Cell;
+      cs.set(r, c, cell);
+    });
   };
-  const topRows = crows.filter((c) => c.kind === "node" && nodeBy.get(c.code)!.level === 1).map((c) => c.r);
-  const totRevRow = crows.find((c) => c.kind === "totRev")!.r;
-  const totCostRow = crows.find((c) => c.kind === "totCost")!.r;
-  const mapB = `${MP}$B$${FIRST}:$B$${LAST}`;
-  for (const c of crows) {
-    const r = c.r;
-    if (c.srcRow) {
-      cs.txt(r, 0, c.code, `IF(${CODE}${lay.codeCol}${c.srcRow}="","",${CODE}${lay.codeCol}${c.srcRow})`);
-      cs.txt(r, 1, c.name, `${CODE}${lay.nameCol}${c.srcRow}`);
-      const par = c.kind === "node" ? nodeBy.get(c.code)!.parent : null;
-      const parRow = par ? rowOf.get(par) : undefined;
-      cs.txt(r, 2, c.kind === "node" ? effCls(c.code) : "", parRow ? `IF(${CODE}${lay.clsCol}${c.srcRow}<>"",${CODE}${lay.clsCol}${c.srcRow},C${parRow})` : `IF(${CODE}${lay.clsCol}${c.srcRow}="","",${CODE}${lay.clsCol}${c.srcRow})`);
-    } else {
-      cs.txt(r, 1, c.name);
-    }
-    for (let m = 0; m < 12; m++) {
-      const col = L(3 + m);
-      const ucol = L(blk.use + m);
-      const dir = `SUMPRODUCT((${mapB}&""=$A${r}&"")*${MP}${ucol}$${FIRST}:${ucol}$${LAST})`;
-      let f: string;
-      if (c.kind === "rev") f = dir;
-      else if (c.kind === "node") {
-        const kids = nodeBy.get(c.code)!.kids;
-        f = kids.length ? `${dir}+${kids.map((k) => `${col}${rowOf.get(k)}`).join("+")}` : dir;
-      } else if (c.kind === "totRev") f = `SUM(${col}${revFirst}:${col}${revLast})`;
-      else if (c.kind === "totCost") f = topRows.map((x) => `${col}${x}`).join("+");
-      else f = `${col}${totRevRow}-${col}${totCostRow}`;
-      cs.n(r, 3 + m, val(c, m), f);
-    }
-    const yr = Array.from({ length: 12 }, (_, m) => val(c, m)).reduce((s, v) => s + v, 0);
-    cs.n(r, 15, yr, `SUM(D${r}:O${r})`);
+  const codeRange = (col: string) => `${CODE}$${col}$${rMin}:$${col}$${rMax}`;
+  csArr(0, `${codeRange(lay.codeCol)}&""`, (i) => srows[i]!.code);
+  csArr(1, `${codeRange(lay.nameCol)}&""`, (i) => srows[i]!.name);
+  csArr(16, `${codeRange(lay.clsCol)}&""`, (i) => srows[i]!.own);
+  // Code cha = bỏ đoạn cuối sau dấu chấm cuối cùng
+  const dots = `(LEN(${rangeA})-LEN(SUBSTITUTE(${rangeA},".","")))`;
+  const lastDot = `FIND("§",SUBSTITUTE(${rangeA},".","§",${dots}))`;
+  csArr(17, `IF(${dots}=0,"",LEFT(${rangeA},${lastDot}-1))`, (i) => parentOf(srows[i]!.code));
+  const tabQ = `$A$${S1}:$R$${lastStruct}`;
+  const ownOf = (key: string) => `IFERROR(VLOOKUP(${key},${tabQ},17,0),"")`;
+  const parOf = `IFERROR(VLOOKUP($R$${S1}:$R$${lastStruct},${tabQ},18,0),"")`;
+  csArr(
+    2,
+    `IF($Q$${S1}:$Q$${lastStruct}<>"",$Q$${S1}:$Q$${lastStruct},IF(${ownOf(`$R$${S1}:$R$${lastStruct}`)}<>"",${ownOf(`$R$${S1}:$R$${lastStruct}`)},${ownOf(parOf)}))`,
+    (i) => classOfCode(srows[i]!.code),
+  );
+  const mpB = `${MP}$B$${FIRST}:$B$${LAST}`;
+  const mpBt = `TRANSPOSE(${mpB})`;
+  const rowsVal = (i: number, m: number) => rollup(srows[i]!.code, m);
+  for (let m = 0; m < 12; m++) {
+    const ucol = L(blk.use + m);
+    csArr(
+      3 + m,
+      `MMULT(((${mpBt}=${rangeA})+(LEFT(${mpBt},LEN(${rangeA})+1)=${rangeA}&"."))*(${rangeA}<>""),${MP}${ucol}$${FIRST}:${ucol}$${LAST})`,
+      (i) => rowsVal(i, m),
+    );
+  }
+  csArr(15, `MMULT($D$${S1}:$O$${lastStruct},ROW($1:$12)^0)`, (i) => Array.from({ length: 12 }, (_, m) => rowsVal(i, m)).reduce((a, v) => a + v, 0));
+
+  // tổng
+  const t0 = lastStruct + 2;
+  const useRng = (m: number) => `${MP}${L(blk.use + m)}$${FIRST}:${L(blk.use + m)}$${LAST}`;
+  const revT = (m: number) => names.reduce((s, nm, i) => (nm.code.startsWith("A") ? s + (useV[i]![m] ?? 0) : s), 0);
+  const costT = (m: number) => names.reduce((s, nm, i) => (/^\d/.test(nm.code) ? s + (useV[i]![m] ?? 0) : s), 0);
+  cs.txt(t0, 1, "TỔNG DOANH THU (code bắt đầu bằng A)");
+  cs.txt(t0 + 1, 1, "TỔNG CHI PHÍ (code bắt đầu bằng số)");
+  cs.txt(t0 + 2, 1, "DOANH THU − CHI PHÍ");
+  for (let m = 0; m < 12; m++) {
+    const col = L(3 + m);
+    cs.n(t0, 3 + m, revT(m), `SUMPRODUCT((LEFT(${mpB},1)="A")*${useRng(m)})`);
+    cs.n(t0 + 1, 3 + m, costT(m), `SUMPRODUCT(ISNUMBER(--LEFT(${mpB},1))*${useRng(m)})`);
+    cs.n(t0 + 2, 3 + m, revT(m) - costT(m), `${col}${t0}-${col}${t0 + 1}`);
+  }
+  for (let k = 0; k < 3; k++) {
+    const vals = Array.from({ length: 12 }, (_, m) => (k === 0 ? revT(m) : k === 1 ? costT(m) : revT(m) - costT(m)));
+    cs.n(t0 + k, 15, vals.reduce((a, v) => a + v, 0), `SUM(D${t0 + k}:O${t0 + k})`);
   }
   // phân loại VC / FC
-  const r0 = lastStruct + 2;
+  const r0 = t0 + 4;
   cs.txt(r0, 1, "PHÂN LOẠI BIẾN PHÍ / ĐỊNH PHÍ (theo cột VC/FC của sheet Code)");
   const clsRows: [string, string | null][] = [["Biến phí (VC)", "VC"], ["Định phí (FC)", "FC"], ["Chưa phân loại (mục chưa có VC/FC, ví dụ 6.2 chưa tách)", null]];
   const mpC = `${MP}$C$${FIRST}:$C$${LAST}`;
@@ -285,24 +325,22 @@ export function buildOutputSheets(M: AcctModel): { cs: XLSX.WorkSheet; mp: XLSX.
     const vals: number[] = [];
     for (let m = 0; m < 12; m++) {
       const col = L(3 + m);
-      const ucol = L(blk.use + m);
-      const costTot = M.nodes.filter((n) => n.level === 1).reduce((s, n) => s + total(n.code, m), 0);
       const vc = names.reduce((s, nm, i) => (classOfCode(nm.code) === "VC" ? s + (useV[i]![m] ?? 0) : s), 0);
       const fc = names.reduce((s, nm, i) => (classOfCode(nm.code) === "FC" ? s + (useV[i]![m] ?? 0) : s), 0);
-      const v = crit === "VC" ? vc : crit === "FC" ? fc : costTot - vc - fc;
+      const v = crit === "VC" ? vc : crit === "FC" ? fc : costT(m) - vc - fc;
       vals.push(v);
-      cs.n(r, 3 + m, v, crit ? `SUMPRODUCT((${mpC}="${crit}")*${MP}${ucol}$${FIRST}:${ucol}$${LAST})` : `${col}${totCostRow}-${col}${r0 + 1}-${col}${r0 + 2}`);
+      cs.n(r, 3 + m, v, crit ? `SUMPRODUCT((${mpC}="${crit}")*${useRng(m)})` : `${col}${t0 + 1}-${col}${r0 + 1}-${col}${r0 + 2}`);
     }
-    cs.n(r, 15, vals.reduce((s, v) => s + v, 0), `SUM(D${r}:O${r})`);
+    cs.n(r, 15, vals.reduce((a, v) => a + v, 0), `SUM(D${r}:O${r})`);
   });
-  const csWs = cs.done([8, 62, 9, ...Array.from({ length: 13 }, () => 14)]);
+  const csWs = cs.done([8, 62, 9, ...Array.from({ length: 13 }, () => 14), 12, 12]);
   return { cs: csWs, mp: mpWs };
 }
 
 /** Workbook đủ tất cả sheet của file đã tải lên + 2 sheet công thức (Cấu trúc CP, Map code). */
 export function buildFullWorkbook(res: AcctResult): XLSX.WorkBook {
   const wb = XLSX.read(res.buf, { type: "array" });
-  const { cs, mp } = buildOutputSheets(res.model);
+  const { cs, mp } = buildOutputSheets(res.model, wb.Sheets[res.model.codeSheet]);
   for (const n of [CS_NAME, MP_NAME]) {
     if (wb.Sheets[n]) { delete wb.Sheets[n]; wb.SheetNames = wb.SheetNames.filter((x) => x !== n); }
   }
