@@ -41,6 +41,7 @@ import {
   draftClass,
 } from "@/features/stemtown/lib/cost-data";
 import { ACCT_DEFAULTS, parseAccountingFile, type AcctOptions, type AcctResult } from "@/features/stemtown/lib/cost-accounting-import";
+import { AccountingTables } from "@/features/stemtown/views/cost-accounting-tables";
 import { CostFormTable } from "@/features/stemtown/views/cost-form-table";
 import { cn } from "@/lib/utils";
 
@@ -907,7 +908,7 @@ export function CostStructurePage() {
     <DashboardShell
       title="Cấu trúc chi phí"
       description=""
-      tableView={<CostFormTable rows={COST} />}
+      tableView={acct?.res ? <AccountingTables res={acct.res} rows={COST} /> : <CostFormTable rows={COST} />}
       badge={acct?.res ? "Dữ liệu kế toán đã map theo sheet Code" : imported ? "Dữ liệu đã nhập" : "Dữ liệu mẫu – form gốc chưa có số liệu"}
       actions={
         <>

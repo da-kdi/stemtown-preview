@@ -31,16 +31,19 @@ export function DataTableView<T>({
   rows,
   fileName,
   pageSize = 50,
+  showFilterRow = true,
 }: {
   columns: Column<T>[];
   rows: T[];
   fileName: string;
   pageSize?: number;
+  /** Hiện hàng ô lọc từng cột ngay từ đầu (tắt với bảng rất nhiều cột). */
+  showFilterRow?: boolean;
 }) {
   const canDl = useCan("download");
   const [visible, setVisible] = useState<string[]>(columns.map((c) => c.key));
   const [showColPicker, setShowColPicker] = useState(false);
-  const [showFilters, setShowFilters] = useState(true);
+  const [showFilters, setShowFilters] = useState(showFilterRow);
   const [search, setSearch] = useState("");
   const [colFilters, setColFilters] = useState<Record<string, string>>({});
   const [sort, setSort] = useState<{ key: string; dir: "asc" | "desc" } | null>(null);
@@ -217,7 +220,7 @@ export function DataTableView<T>({
                       className="h-8 w-full min-w-[120px] rounded-md border border-input bg-card px-2 text-xs font-normal outline-none focus:border-ring"
                     >
                       <option value="">{`Lọc ${c.header.toLowerCase()}`}</option>
-                      {(options[c.key] ?? []).map((o) => (
+                      {(options[c.key] ?? []).slice(0, 300).map((o) => (
                         <option key={o} value={o}>
                           {o}
                         </option>

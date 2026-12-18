@@ -24,7 +24,13 @@ export type AcctOptions = {
 export const ACCT_DEFAULTS: AcctOptions = { khuVuc: "TTTN", loaiData: "TC", congNgoai7: true, daoDauDoanhThu: false };
 
 export type AcctUnmapped = { nguon: string; ten: string; so_tien: number; dong: number };
+/** Một sheet của file kế toán để xem ở "Dạng bảng": nguyên các cột của file + Code TC + trạng thái tính vào. */
+export type AcctSheetView = { key: string; title: string; note: string; headers: string[]; right: boolean[]; rows: string[][] };
+/** Một dòng của bảng kết quả cấu trúc (Code, tên, VC/FC, 12 tháng) kèm công thức mapping dạng chữ. */
+export type AcctLine = { code: string; ten: string; level: number; cls: string; vals: (number | null)[]; formula: string };
 export type AcctResult = {
+  views: AcctSheetView[];
+  lines: AcctLine[];
   data: CostData;
   leaves: number;
   months: number;
@@ -66,6 +72,53 @@ function monthIdx(v: unknown): number {
   if (!y || !m) return -1;
   const i = (y - 2026) * 12 + (m - 7);
   return i >= 0 && i < 12 ? i : -1;
+}
+
+const serialLabel = (v: number) => {
+  const d = new Date(Math.round((v - 25569) * 86400000));
+  return `T${String(d.getUTCMonth() + 1).padStart(2, "0")}.${String(d.getUTCFullYear()).slice(2)}`;
+};
+const serialDate = (v: number) => {
+  const d = new Date(Math.round((v - 25569) * 86400000));
+  return `${String(d.getUTCDate()).padStart(2, "0")}/${String(d.getUTCMonth() + 1).padStart(2, "0")}/${d.getUTCFullYear()}`;
+};
+const AMOUNT_HDR = /phát sinh|giá trị|nguyên giá|tiền|còn lại|hao mòn|phân bổ|khấu hao|số dư/i;
+const DATE_HDR = /ngày|kỳ|date/i;
+const fmtN = (v: number) => new Intl.NumberFormat("vi-VN", { maximumFractionDigits: 2 }).format(v);
+
+/** Chuyển một sheet của file thành bảng chữ: tiêu đề ngày → T07.26, ô ngày → dd/mm/yyyy, ô tiền có dấu chấm nghìn. */
+function sheetView(key: string, title: string, note: string, g: Grid, hdrRow: number, extraHead: string[], extra: (r: number) => string[]): AcctSheetView {
+  const hrow = g[hdrRow] ?? [];
+  const cols: number[] = [];
+  const headers: string[] = [...extraHead];
+  const kind: ("amt" | "date" | "txt")[] = [];
+  hrow.forEach((h, c) => {
+    const isSerial = typeof h === "number" && h > 30000 && h < 80000;
+    const label = isSerial ? serialLabel(h) : String(h ?? "").replace(/\s+/g, " ").trim();
+    if (!label) return;
+    cols.push(c);
+    headers.push(label);
+    kind.push(isSerial || AMOUNT_HDR.test(label) ? "amt" : DATE_HDR.test(label) ? "date" : "txt");
+  });
+  const right = [...extraHead.map(() => false), ...kind.map((k) => k === "amt")];
+  const rows: string[][] = [];
+  for (let r = hdrRow + 1; r < g.length; r++) {
+    const row = g[r] ?? [];
+    if (!cols.some((c) => row[c] !== null && row[c] !== undefined && row[c] !== "")) continue;
+    rows.push([
+      ...extra(r),
+      ...cols.map((c, k) => {
+        const v = row[c];
+        if (v === null || v === undefined || v === "") return "";
+        if (typeof v === "number") {
+          if (kind[k] === "date" && v > 30000 && v < 80000) return serialDate(v);
+          return kind[k] === "amt" ? fmtN(v) : String(Math.round(v * 100) / 100);
+        }
+        return String(v).replace(/\s+/g, " ").trim();
+      }),
+    ]);
+  }
+  return { key, title, note, headers, right, rows };
 }
 
 type Grid = unknown[][];
@@ -149,6 +202,20 @@ export async function parseAccountingFile(file: File, opt: AcctOptions, prevRev:
   let loai7 = 0;
   let noLedgerMonth = 0;
 
+  // Nhãn / công thức mapping dạng chữ cho từng dòng (hiện ở "Dạng bảng")
+  const nodeLabel = (c: string) => (nodes.has(c) ? `${c} ${nodes.get(c)!.name}` : revNames.has(c) ? `${c} ${revNames.get(c)}` : c);
+  const ruleText = (nm: string, code?: string) =>
+    !nm ? "(tên trống, không map được)" : code ? `CODE PLAN["${nm}"] → ${nodeLabel(code)}` : `CODE PLAN["${nm}"] → không có trong bảng`;
+  const cnt = new Map<string, number[]>(); // tên chuẩn hóa → số dòng [sổ cái, CCDC, CPTT, TSCĐ]
+  const bump = (nm: string, k: number) => {
+    if (!nm) return;
+    const a = cnt.get(nk(nm)) ?? [0, 0, 0, 0];
+    a[k] = (a[k] ?? 0) + 1;
+    cnt.set(nk(nm), a);
+  };
+  const seenNames = new Map<string, string>(); // tên chuẩn hóa → tên gốc
+  const views: AcctSheetView[] = [];
+
   // Sổ cái
   const gl = gridOf(wb, "Data chi phí tổng");
   if (!gl) throw new Error('File không có sheet "Data chi phí tổng".');
@@ -158,33 +225,48 @@ export async function parseAccountingFile(file: File, opt: AcctOptions, prevRev:
   const cSite = (gl[hl.row] ?? []).map(nk).indexOf("tên công trình");
   const cData = (gl[hl.row] ?? []).map(nk).indexOf("data");
   let ledgerRows = 0;
+  const ledInfo = new Map<number, string[]>();
   for (let r = hl.row + 1; r < gl.length; r++) {
     const row = gl[r] ?? [];
-    const m = monthIdx(row[cPer]);
-    if (m < 0) continue;
-    if (cSite >= 0 && kv && nk(row[cSite]) !== kv) continue;
-    if (cData >= 0 && opt.loaiData !== "ALL" && nk(row[cData]) !== nk(opt.loaiData)) continue;
-    hasLedger[m] = true;
-    ledgerRows++;
-    const amt = num(row[cAmt]) ?? 0;
     const nm = String(row[cName] ?? "").trim();
     const code = nm ? name2code.get(nk(nm)) : undefined;
-    if (!code) {
-      if (amt) unmapped.push({ nguon: "Sổ cái", ten: nm || "(trống)", so_tien: amt, dong: r + 1 });
-      continue;
+    const m = monthIdx(row[cPer]);
+    let status = "";
+    if (m < 0) status = "Ngoài T07.26–T06.27";
+    else if (cSite >= 0 && kv && nk(row[cSite]) !== kv) status = "Ngoài khu vực";
+    else if (cData >= 0 && opt.loaiData !== "ALL" && nk(row[cData]) !== nk(opt.loaiData)) status = `Ngoài bộ lọc DATA (${opt.loaiData})`;
+    else {
+      hasLedger[m] = true;
+      ledgerRows++;
+      bump(nm, 0);
+      if (nm) seenNames.set(nk(nm), nm);
+      const amt = num(row[cAmt]) ?? 0;
+      if (!code) {
+        status = "Chưa map code";
+        if (amt) unmapped.push({ nguon: "Sổ cái", ten: nm || "(trống)", so_tien: amt, dong: r + 1 });
+      } else if (code.startsWith("7.")) {
+        status = "Loại (7.x chỉ lấy từ CCDC, CPTT, TSCĐ)";
+        loai7 += amt;
+      } else {
+        status = "Có";
+        add(code, m, CODE_REV.test(code) && opt.daoDauDoanhThu ? -amt : amt);
+      }
     }
-    if (code.startsWith("7.")) { loai7 += amt; continue; } // 7.x chỉ lấy từ 3 sheet còn lại
-    add(code, m, CODE_REV.test(code) && opt.daoDauDoanhThu ? -amt : amt);
+    ledInfo.set(r, [code ?? "", status, ruleText(nm, code)]);
   }
   if (!ledgerRows) throw new Error(`Sổ cái không có dòng nào của khu vực "${opt.khuVuc}" (DATA = ${opt.loaiData === "ALL" ? "tất cả" : opt.loaiData}) trong T07.26–T06.27.`);
+  views.push(
+    sheetView("led", "Data chi phí tổng", "Nguyên sheet kế toán + Code TC, Tính vào, Công thức mapping (tra bảng CODE PLAN theo cột Mã thống kê/doanh thu).", gl, hl.row, ["Dòng", "Code TC", "Tính vào", "Công thức mapping"], (r) => [String(r + 1), ...(ledInfo.get(r) ?? ["", "", ""])]),
+  );
 
   // CCDC / CPTT / TSCĐ: tên ở cột "Mã phí" (CPTT: "Mã chi phí"), chi nhánh, các cột có tiêu đề là ngày
-  const alloc: [string, string][] = [["CCDC", "Mã phí"], ["CPTT", "Mã chi phí"], ["TSCĐ", "Mã phí"]];
-  for (const [sheet, nameLabel] of alloc) {
+  const alloc: [string, string, string][] = [["CCDC", "Mã phí", "ccdc"], ["CPTT", "Mã chi phí", "cptt"], ["TSCĐ", "Mã phí", "tscd"]];
+  const allocPending: { sheet: string; key: string; g: Grid; hdr: number; info: Map<number, string[]> }[] = [];
+  alloc.forEach(([sheet, nameLabel, key], si) => {
     const g = gridOf(wb, sheet);
-    if (!g) { warnings.push(`Không có sheet ${sheet} – bỏ qua.`); continue; }
+    if (!g) { warnings.push(`Không có sheet ${sheet} – bỏ qua.`); return; }
     const h = findHeader(g, [nameLabel, "Chi nhánh"]);
-    if (!h) { warnings.push(`Sheet ${sheet} thiếu cột "${nameLabel}" hoặc "Chi nhánh" – bỏ qua.`); continue; }
+    if (!h) { warnings.push(`Sheet ${sheet} thiếu cột "${nameLabel}" hoặc "Chi nhánh" – bỏ qua.`); return; }
     const [cN, cB] = h.col as [number, number];
     const mcols = new Map<number, number>(); // tháng FY → cột
     (g[h.row] ?? []).forEach((cell, c) => {
@@ -192,11 +274,17 @@ export async function parseAccountingFile(file: File, opt: AcctOptions, prevRev:
       const m = monthIdx(cell);
       if (m >= 0 && !mcols.has(m)) mcols.set(m, c);
     });
+    const info = new Map<number, string[]>();
     for (let r = h.row + 1; r < g.length; r++) {
       const row = g[r] ?? [];
       const nm = String(row[cN] ?? "").trim();
-      if (!nm || (kv && nk(row[cB]) !== kv)) continue;
+      if (!nm) { info.set(r, ["", "", ""]); continue; }
       const code = name2code.get(nk(nm));
+      if (kv && nk(row[cB]) !== kv) { info.set(r, [code ?? "", "Ngoài khu vực", ruleText(nm, code)]); continue; }
+      bump(nm, si + 1);
+      seenNames.set(nk(nm), nm);
+      const st = !code ? "Chưa map code" : code.startsWith("7.") ? "Có (7.x)" : opt.congNgoai7 ? "Có" : "Không (đang tắt cộng khoản ngoài 7.x)";
+      info.set(r, [code ?? "", st, ruleText(nm, code)]);
       for (const [m, c] of mcols) {
         const v = num(row[c]);
         if (!v) continue;
@@ -205,7 +293,10 @@ export async function parseAccountingFile(file: File, opt: AcctOptions, prevRev:
         if (code.startsWith("7.") || opt.congNgoai7) add(code, m, v);
       }
     }
-  }
+    allocPending.push({ sheet, key, g, hdr: h.row, info });
+  });
+  for (const { sheet, key, g, hdr, info } of allocPending)
+    views.push(sheetView(key, sheet, `Nguyên sheet kế toán + Code TC, Tính vào, Công thức mapping (tra bảng CODE PLAN theo cột "${sheet === "CPTT" ? "Mã chi phí" : "Mã phí"}"). Chỉ các cột tháng T07.26–T06.27 được cộng.`, g, hdr, ["Dòng", "Code TC", "Tính vào", "Công thức mapping"], (r) => [String(r + 1), ...(info.get(r) ?? ["", "", ""])]));
 
   /* ---------- Dựng CostRow theo cấu trúc sheet Code ---------- */
   const monthsOn = hasLedger.map((x, i) => (x ? i : -1)).filter((i) => i >= 0);
@@ -253,6 +344,53 @@ export async function parseAccountingFile(file: File, opt: AcctOptions, prevRev:
     return { thang: fm.thang, thu_tu: fm.thu_tu, dt_ke_hoach: o?.dt_ke_hoach ?? null, dt_thuc_te: dt, vol_ke_hoach: o?.vol_ke_hoach ?? null, vol_thuc_te: o?.vol_thuc_te ?? null };
   });
 
+  /* ---------- Bảng kết quả (Code, tên, VC/FC, 12 tháng) + công thức mapping dạng chữ ---------- */
+  const namesOf = (code: string) => [...name2code.entries()].filter(([, c]) => c === code).map(([n]) => seenNames.get(n) ?? n);
+  const monthsArr = (f: (m: number) => number): (number | null)[] => Array.from({ length: 12 }, (_, m) => (hasLedger[m] ? f(m) : null));
+  const totalOf = (code: string, m: number): number => direct(code, m) + (nodes.get(code)?.kids ?? []).reduce((s, k) => s + totalOf(k, m), 0);
+  const lines: AcctLine[] = [];
+  const src = (code: string) => (code.startsWith("7.") ? "chỉ CCDC + CPTT + TSCĐ" : "sổ cái + CCDC/CPTT/TSCĐ");
+  const revRows = [...revNames.entries()];
+  for (const [c, n] of revRows) {
+    const nm = namesOf(c);
+    lines.push({ code: c, ten: n, level: 1, cls: "", vals: monthsArr((m) => direct(c, m)), formula: nm.length ? `= Σ ${nm.join(" + ")} (sổ cái)` : "= (chưa có tên kế toán nào map về code này)" });
+  }
+  lines.push({ code: "", ten: "TỔNG DOANH THU", level: 0, cls: "", vals: monthsArr((m) => revCodes.reduce((t, c) => t + direct(c, m), 0)), formula: `= ${revCodes.join(" + ")}` });
+  for (const c of order) {
+    const n = nodes.get(c)!;
+    const nm = namesOf(c);
+    const own = nm.length ? `Σ ${nm.join(" + ")} (${src(c)})` : "";
+    const kids = n.kids.length ? `${n.kids.join(" + ")}` : "";
+    const formula = n.kids.length ? `= ${[kids, own && `trực tiếp: ${own}`].filter(Boolean).join(" + ")}` : own ? `= ${own}` : "= (chưa có tên kế toán nào map về code này)";
+    lines.push({ code: c, ten: n.level === 1 ? cap1Name(n.name) : n.name, level: n.level, cls: effCls(c) ?? "", vals: monthsArr((m) => totalOf(c, m)), formula });
+  }
+  const top = order.filter((c) => nodes.get(c)!.level === 1);
+  lines.push({ code: "", ten: "TỔNG CHI PHÍ", level: 0, cls: "", vals: monthsArr((m) => top.reduce((t, c) => t + totalOf(c, m), 0)), formula: `= ${top.join(" + ")}` });
+  lines.push({ code: "", ten: "DOANH THU − CHI PHÍ", level: 0, cls: "", vals: monthsArr((m) => revCodes.reduce((t, c) => t + direct(c, m), 0) - top.reduce((t, c) => t + totalOf(c, m), 0)), formula: "= TỔNG DOANH THU − TỔNG CHI PHÍ" });
+
+  // Bảng mapping: từng tên kế toán → code + số dòng xuất hiện ở mỗi nguồn
+  const mapRows: string[][] = [];
+  const done = new Set<string>();
+  const pushMap = (key: string, nm: string) => {
+    const c = name2code.get(key);
+    const k = cnt.get(key) ?? [0, 0, 0, 0];
+    const label = c ? nodeLabel(c) : "";
+    mapRows.push([nm, c ?? "", label.slice((c ?? "").length).trim(), c ? (nodes.has(c) ? (effCls(c) ?? "") : "") : "", c ? (c.startsWith("7.") ? "Chỉ CCDC, CPTT, TSCĐ" : "Sổ cái + CCDC/CPTT/TSCĐ") : "Chưa có trong bảng CODE PLAN", ...k.map(String)]);
+    done.add(key);
+  };
+  for (let r = planR + 1; r < gc.length; r++) {
+    const raw = String(gc[r]?.[planC - 1] ?? "").trim();
+    const key = nk(raw);
+    if (raw && name2code.has(key) && !done.has(key)) pushMap(key, raw);
+  }
+  for (const [key, nm] of seenNames) if (!done.has(key)) pushMap(key, nm);
+  views.push({
+    key: "map", title: "Mapping tên kế toán → code",
+    note: "Bảng CODE PLAN do Tài chính đặt (sheet Code, cột K:L) và số dòng dữ liệu đang dùng từng tên. Dòng 'Chưa có trong bảng' là tên kế toán có trong dữ liệu nhưng chưa có code.",
+    headers: ["Tên kế toán (Mã thống kê / Mã phí)", "Code TC", "Tên theo Tài chính", "VC/FC", "Nguồn được tính", "Dòng sổ cái", "Dòng CCDC", "Dòng CPTT", "Dòng TSCĐ"],
+    right: [false, false, false, false, false, true, true, true, true], rows: mapRows,
+  });
+
   if (unmapped.length) {
     const byName = new Map<string, number>();
     for (const u of unmapped) byName.set(`${u.nguon}: ${u.ten}`, (byName.get(`${u.nguon}: ${u.ten}`) ?? 0) + u.so_tien);
@@ -262,5 +400,5 @@ export async function parseAccountingFile(file: File, opt: AcctOptions, prevRev:
   if (loai7) warnings.push("Đã loại các dòng 7.x trong sổ cái (7.1 và 7.2 chỉ lấy từ CCDC, CPTT, TSCĐ).");
   if (noLedgerMonth) warnings.push(`${noLedgerMonth} ô phân bổ thuộc tháng chưa có sổ cái nên chưa tính.`);
   warnings.push("File này chưa có kế hoạch: cột Kế hoạch để trống.");
-  return { data: { chiPhi, doanhThu }, leaves: leaves.length, months: monthsOn.length, warnings, unmapped, tong };
+  return { views, lines, data: { chiPhi, doanhThu }, leaves: leaves.length, months: monthsOn.length, warnings, unmapped, tong };
 }
