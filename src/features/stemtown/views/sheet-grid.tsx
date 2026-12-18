@@ -1,0 +1,105 @@
+import { useMemo, useState } from "react";
+import * as XLSX from "xlsx";
+
+import { cn } from "@/lib/utils";
+
+const vn = new Intl.NumberFormat("vi-VN", { maximumFractionDigits: 2 });
+const PAGE = 100;
+
+function show(c: XLSX.CellObject | undefined, formulas: boolean): string {
+  if (!c) return "";
+  if (formulas && c.f) return "=" + c.f;
+  const v = c.v;
+  if (v === undefined || v === null || v === "") return "";
+  if (typeof v === "number") {
+    const z = String(c.z ?? "");
+    if (z.includes("mm") && z.includes("yy")) {
+      const d = new Date(Math.round((v - 25569) * 86400000));
+      return `T${String(d.getUTCMonth() + 1).padStart(2, "0")}.${String(d.getUTCFullYear()).slice(2)}`;
+    }
+    return vn.format(v);
+  }
+  return String(v);
+}
+
+/** Xem một sheet như Google Sheets: tiêu đề cột A, B, C…, số dòng, bật/tắt công thức, thanh fx khi bấm ô. */
+export function SheetGrid({ ws, name, defaultFormulas = false, freezeCols = 0 }: { ws: XLSX.WorkSheet; name: string; defaultFormulas?: boolean; freezeCols?: number }) {
+  const [formulas, setFormulas] = useState(defaultFormulas);
+  const [sel, setSel] = useState<string | null>(null);
+  const [page, setPage] = useState(0);
+  const range = useMemo(() => XLSX.utils.decode_range(ws["!ref"] ?? "A1:A1"), [ws]);
+  const cols = Array.from({ length: Math.min(range.e.c + 1, 120) }, (_, i) => i);
+  const nRows = range.e.r + 1;
+  const pages = Math.max(1, Math.ceil(nRows / PAGE));
+  const r0 = page * PAGE;
+  const rows = Array.from({ length: Math.min(PAGE, nRows - r0) }, (_, i) => r0 + i);
+  const widths = (ws["!cols"] ?? []) as { wch?: number }[];
+  const selCell = sel ? (ws[sel] as XLSX.CellObject | undefined) : undefined;
+  const hasF = useMemo(() => Object.keys(ws).some((k) => k[0] !== "!" && (ws[k] as XLSX.CellObject).f), [ws]);
+
+  return (
+    <div className="space-y-2">
+      <div className="flex flex-wrap items-center gap-2 text-xs">
+        <span className="font-semibold text-foreground">{name}</span>
+        {hasF && (
+          <label className="flex cursor-pointer items-center gap-1.5 rounded-md border border-input bg-card px-2 py-1">
+            <input type="checkbox" checked={formulas} onChange={(e) => setFormulas(e.target.checked)} />
+            Hiện công thức trong ô
+          </label>
+        )}
+        <span className="text-muted-foreground">{nRows} dòng × {range.e.c + 1} cột</span>
+        {pages > 1 && (
+          <span className="ml-auto flex items-center gap-1">
+            <button type="button" disabled={page === 0} onClick={() => setPage(page - 1)} className="rounded border border-input px-2 py-0.5 disabled:opacity-40">‹</button>
+            <span>Dòng {r0 + 1}–{r0 + rows.length}</span>
+            <button type="button" disabled={page >= pages - 1} onClick={() => setPage(page + 1)} className="rounded border border-input px-2 py-0.5 disabled:opacity-40">›</button>
+          </span>
+        )}
+      </div>
+      <div className="flex items-start gap-2 rounded-md border border-input bg-card px-2 py-1 font-mono text-xs" style={{ minHeight: 28 }}>
+        <span className="shrink-0 font-semibold text-[#1C4C97]">{sel ?? "—"}</span>
+        <span className="shrink-0 italic text-muted-foreground">fx</span>
+        <span className="min-w-0 break-all">{selCell ? (selCell.f ? "=" + selCell.f : String(selCell.v ?? "")) : ""}</span>
+        {selCell?.f && <span className="ml-auto shrink-0 text-muted-foreground">→ {show({ ...selCell, f: undefined }, false)}</span>}
+      </div>
+      <div className="max-h-[70vh] overflow-auto rounded-md border border-input">
+        <table className="border-collapse text-xs" style={{ fontFamily: "Segoe UI, sans-serif" }}>
+          <thead className="sticky top-0 z-10">
+            <tr>
+              <th className="sticky left-0 z-20 border border-input bg-secondary px-1" style={{ minWidth: 36 }} />
+              {cols.map((c) => (
+                <th key={c} className="border border-input bg-secondary px-2 py-0.5 font-medium text-muted-foreground" style={{ minWidth: Math.max(48, Math.min(380, (widths[c]?.wch ?? 10) * 7)) }}>
+                  {XLSX.utils.encode_col(c)}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((r) => (
+              <tr key={r}>
+                <th className="sticky left-0 z-10 border border-input bg-secondary px-1 text-right font-normal text-muted-foreground">{r + 1}</th>
+                {cols.map((c) => {
+                  const addr = XLSX.utils.encode_cell({ r, c });
+                  const cell = ws[addr] as XLSX.CellObject | undefined;
+                  const txt = show(cell, formulas);
+                  const isNum = cell?.t === "n" && !(formulas && cell.f);
+                  return (
+                    <td
+                      key={c}
+                      onClick={() => setSel(addr)}
+                      title={cell?.f ? "=" + cell.f : undefined}
+                      className={cn("cursor-cell border border-input px-1.5 py-0.5", isNum && "text-right tabular-nums", sel === addr && "outline outline-2 outline-[#2C8FF9]", cell?.f && !formulas && "bg-[#2C8FF9]/[0.04]")}
+                      style={{ maxWidth: formulas && cell?.f ? 380 : 420, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", ...(freezeCols && c < freezeCols ? {} : {}) }}
+                    >
+                      {txt}
+                    </td>
+                  );
+                })}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}

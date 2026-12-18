@@ -29,6 +29,8 @@ export type AcctSheetView = { key: string; title: string; note: string; headers:
 /** Một dòng của bảng kết quả cấu trúc (Code, tên, VC/FC, 12 tháng) kèm công thức mapping dạng chữ. */
 export type AcctLine = { code: string; ten: string; level: number; cls: string; vals: (number | null)[]; formula: string };
 export type AcctResult = {
+  model: AcctModel;
+  buf: ArrayBuffer;
   views: AcctSheetView[];
   lines: AcctLine[];
   data: CostData;
@@ -137,10 +139,30 @@ function findHeader(g: Grid, labels: string[]): { row: number; col: number[] } |
   return null;
 }
 
-type Node = { code: string; name: string; level: number; own: "VC" | "FC" | null; parent: string | null; kids: string[] };
+type Node = { code: string; name: string; level: number; own: "VC" | "FC" | null; parent: string | null; kids: string[]; row: number };
+const sheetNameOf = (wb: XLSX.WorkBook, want: string) => wb.SheetNames.find((n) => nk(n) === nk(want)) ?? want;
+const colLetter = (i: number) => XLSX.utils.encode_col(i);
+const maxCols = (g: Grid) => g.reduce((m, r) => Math.max(m, r?.length ?? 0), 1);
+
+/* ---- Dữ liệu gốc đủ để dựng 2 sheet công thức (Cấu trúc CP, Map code) ---- */
+export type SrcInfo = { sheet: string; hdr: number; nameCol: string; branchCol: string; lastCol: string; r1: number; r2: number; amtCol?: string; perCol?: string; dataCol?: string; siteCol?: string };
+export type LedFact = { name: string; site: string; data: string; m: number; amt: number };
+export type AllocFact = { src: 0 | 1 | 2; name: string; branch: string; vals: number[] };
+export type AcctModel = {
+  opt: AcctOptions;
+  codeSheet: string;
+  codeLay: { codeCol: string; nameCol: string; clsCol: string; kCol: string; lCol: string; r1: number; r2: number };
+  nodes: Node[]; // theo thứ tự trong sheet Code
+  rev: { code: string; name: string; row: number }[];
+  kNames: { name: string; code: string }[];
+  srcs: { led: SrcInfo; alloc: (SrcInfo | null)[] };
+  led: LedFact[];
+  alloc: AllocFact[];
+};
 
 export async function parseAccountingFile(file: File, opt: AcctOptions, prevRev: RevRow[] = []): Promise<AcctResult> {
-  const wb = XLSX.read(await file.arrayBuffer(), { type: "array" });
+  const buf = await file.arrayBuffer();
+  const wb = XLSX.read(buf, { type: "array" });
   const warnings: string[] = [];
 
   /* ---------- Sheet Code ---------- */
@@ -167,17 +189,18 @@ export async function parseAccountingFile(file: File, opt: AcctOptions, prevRev:
   const nodes = new Map<string, Node>();
   const order: string[] = [];
   const revNames = new Map<string, string>();
+  const revRows: { code: string; name: string; row: number }[] = [];
   for (let r = hr + 1; r < gc.length; r++) {
     const row = gc[r] ?? [];
     const code = String(row[nameC - 1] ?? "").trim();
     const name = String(row[nameC] ?? "").trim();
     if (!code || !name) continue;
-    if (CODE_REV.test(code)) { revNames.set(code, name); continue; }
+    if (CODE_REV.test(code)) { revNames.set(code, name); revRows.push({ code, name, row: r + 1 }); continue; }
     if (!CODE_COST.test(code)) continue;
     if (nodes.has(code)) continue;
     const e = String(row[nameC + 1] ?? "").trim().toUpperCase();
     const dot = code.lastIndexOf(".");
-    nodes.set(code, { code, name, level: code.split(".").length, own: e === "VC" || e === "FC" ? e : null, parent: dot > 0 ? code.slice(0, dot) : null, kids: [] });
+    nodes.set(code, { code, name, level: code.split(".").length, own: e === "VC" || e === "FC" ? e : null, parent: dot > 0 ? code.slice(0, dot) : null, kids: [], row: r + 1 });
     order.push(code);
   }
   for (const c of order) {
@@ -226,15 +249,17 @@ export async function parseAccountingFile(file: File, opt: AcctOptions, prevRev:
   const cData = (gl[hl.row] ?? []).map(nk).indexOf("data");
   let ledgerRows = 0;
   const ledInfo = new Map<number, string[]>();
+  const ledFacts: LedFact[] = [];
   for (let r = hl.row + 1; r < gl.length; r++) {
     const row = gl[r] ?? [];
     const nm = String(row[cName] ?? "").trim();
     const code = nm ? name2code.get(nk(nm)) : undefined;
     const m = monthIdx(row[cPer]);
+    if (m >= 0) ledFacts.push({ name: String(row[cName] ?? ""), site: cSite >= 0 ? String(row[cSite] ?? "") : "", data: cData >= 0 ? String(row[cData] ?? "") : "", m, amt: num(row[cAmt]) ?? 0 });
     let status = "";
     if (m < 0) status = "Ngoài T07.26–T06.27";
     else if (cSite >= 0 && kv && nk(row[cSite]) !== kv) status = "Ngoài khu vực";
-    else if (cData >= 0 && opt.loaiData !== "ALL" && nk(row[cData]) !== nk(opt.loaiData)) status = `Ngoài bộ lọc DATA (${opt.loaiData})`;
+    else if (cData >= 0 && (opt.loaiData === "ALL" ? !String(row[cData] ?? "").trim() : nk(row[cData]) !== nk(opt.loaiData))) status = `Ngoài bộ lọc DATA (${opt.loaiData})`;
     else {
       hasLedger[m] = true;
       ledgerRows++;
@@ -261,6 +286,8 @@ export async function parseAccountingFile(file: File, opt: AcctOptions, prevRev:
 
   // CCDC / CPTT / TSCĐ: tên ở cột "Mã phí" (CPTT: "Mã chi phí"), chi nhánh, các cột có tiêu đề là ngày
   const alloc: [string, string, string][] = [["CCDC", "Mã phí", "ccdc"], ["CPTT", "Mã chi phí", "cptt"], ["TSCĐ", "Mã phí", "tscd"]];
+  const allocFacts: AllocFact[] = [];
+  const allocInfo: (SrcInfo | null)[] = [null, null, null];
   const allocPending: { sheet: string; key: string; g: Grid; hdr: number; info: Map<number, string[]> }[] = [];
   alloc.forEach(([sheet, nameLabel, key], si) => {
     const g = gridOf(wb, sheet);
@@ -274,11 +301,13 @@ export async function parseAccountingFile(file: File, opt: AcctOptions, prevRev:
       const m = monthIdx(cell);
       if (m >= 0 && !mcols.has(m)) mcols.set(m, c);
     });
+    allocInfo[si] = { sheet: sheetNameOf(wb, sheet), hdr: h.row + 1, nameCol: colLetter(cN), branchCol: colLetter(cB), lastCol: colLetter(maxCols(g) - 1), r1: h.row + 2, r2: Math.max(g.length + 500, 3000) };
     const info = new Map<number, string[]>();
     for (let r = h.row + 1; r < g.length; r++) {
       const row = g[r] ?? [];
       const nm = String(row[cN] ?? "").trim();
       if (!nm) { info.set(r, ["", "", ""]); continue; }
+      allocFacts.push({ src: si as 0 | 1 | 2, name: String(row[cN] ?? ""), branch: String(row[cB] ?? ""), vals: Array.from({ length: 12 }, (_, m) => (mcols.has(m) ? (num(row[mcols.get(m)!]) ?? 0) : 0)) });
       const code = name2code.get(nk(nm));
       if (kv && nk(row[cB]) !== kv) { info.set(r, [code ?? "", "Ngoài khu vực", ruleText(nm, code)]); continue; }
       bump(nm, si + 1);
@@ -350,8 +379,8 @@ export async function parseAccountingFile(file: File, opt: AcctOptions, prevRev:
   const totalOf = (code: string, m: number): number => direct(code, m) + (nodes.get(code)?.kids ?? []).reduce((s, k) => s + totalOf(k, m), 0);
   const lines: AcctLine[] = [];
   const src = (code: string) => (code.startsWith("7.") ? "chỉ CCDC + CPTT + TSCĐ" : "sổ cái + CCDC/CPTT/TSCĐ");
-  const revRows = [...revNames.entries()];
-  for (const [c, n] of revRows) {
+  const revList = [...revNames.entries()];
+  for (const [c, n] of revList) {
     const nm = namesOf(c);
     lines.push({ code: c, ten: n, level: 1, cls: "", vals: monthsArr((m) => direct(c, m)), formula: nm.length ? `= Σ ${nm.join(" + ")} (sổ cái)` : "= (chưa có tên kế toán nào map về code này)" });
   }
@@ -400,5 +429,29 @@ export async function parseAccountingFile(file: File, opt: AcctOptions, prevRev:
   if (loai7) warnings.push("Đã loại các dòng 7.x trong sổ cái (7.1 và 7.2 chỉ lấy từ CCDC, CPTT, TSCĐ).");
   if (noLedgerMonth) warnings.push(`${noLedgerMonth} ô phân bổ thuộc tháng chưa có sổ cái nên chưa tính.`);
   warnings.push("File này chưa có kế hoạch: cột Kế hoạch để trống.");
-  return { views, lines, data: { chiPhi, doanhThu }, leaves: leaves.length, months: monthsOn.length, warnings, unmapped, tong };
+  const kNames: { name: string; code: string }[] = [];
+  const kSeen = new Set<string>();
+  for (let r = planR + 1; r < gc.length; r++) {
+    const raw = String(gc[r]?.[planC - 1] ?? "").trim();
+    const code = gc[r]?.[planC];
+    if (raw && code !== null && code !== undefined && String(code).trim() !== "" && !kSeen.has(raw.toLowerCase())) {
+      kSeen.add(raw.toLowerCase());
+      kNames.push({ name: raw, code: String(code).trim() });
+    }
+  }
+  const model: AcctModel = {
+    opt,
+    codeSheet: sheetNameOf(wb, "Code"),
+    codeLay: { codeCol: colLetter(nameC - 1), nameCol: colLetter(nameC), clsCol: colLetter(nameC + 1), kCol: colLetter(planC - 1), lCol: colLetter(planC), r1: planR + 2, r2: gc.length },
+    nodes: order.map((c) => nodes.get(c)!),
+    rev: revRows,
+    kNames,
+    srcs: {
+      led: { sheet: sheetNameOf(wb, "Data chi phí tổng"), hdr: hl.row + 1, nameCol: colLetter(cName), branchCol: cSite >= 0 ? colLetter(cSite) : "", lastCol: colLetter(maxCols(gl) - 1), r1: hl.row + 2, r2: Math.max(gl.length + 2000, 10000), amtCol: colLetter(cAmt), perCol: colLetter(cPer), dataCol: cData >= 0 ? colLetter(cData) : "", siteCol: cSite >= 0 ? colLetter(cSite) : "" },
+      alloc: allocInfo,
+    },
+    led: ledFacts,
+    alloc: allocFacts,
+  };
+  return { model, buf, views, lines, data: { chiPhi, doanhThu }, leaves: leaves.length, months: monthsOn.length, warnings, unmapped, tong };
 }

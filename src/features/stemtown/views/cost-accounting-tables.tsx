@@ -1,41 +1,14 @@
+import { Download } from "lucide-react";
 import { useMemo, useState } from "react";
 
 import { DataTableView } from "@/features/stemtown/components/data-table-view";
 import type { Column } from "@/features/stemtown/components/fact-table";
-import type { AcctLine, AcctResult, AcctSheetView } from "@/features/stemtown/lib/cost-accounting-import";
-import { FY_MONTHS, type CostRow } from "@/features/stemtown/lib/cost-data";
+import type { AcctResult, AcctSheetView } from "@/features/stemtown/lib/cost-accounting-import";
+import type { CostRow } from "@/features/stemtown/lib/cost-data";
+import { buildFullWorkbook, CS_NAME, exportFullWorkbook, MP_NAME } from "@/features/stemtown/lib/cost-accounting-workbook";
+import { SheetGrid } from "@/features/stemtown/views/sheet-grid";
 import { CostFormTable } from "@/features/stemtown/views/cost-form-table";
 import { cn } from "@/lib/utils";
-
-const vn = new Intl.NumberFormat("vi-VN", { maximumFractionDigits: 0 });
-const fmt = (v: number | null) => (v == null ? "" : vn.format(v));
-
-/** Bảng kết quả cấu trúc: Code | Khoản mục | VC/FC | 12 tháng | Cả năm | Công thức mapping. */
-function ResultTable({ lines }: { lines: AcctLine[] }) {
-  const columns = useMemo<Column<AcctLine>[]>(
-    () => [
-      { key: "code", header: "Code", render: (r) => r.code },
-      {
-        key: "ten",
-        header: "Khoản mục",
-        noTruncate: true,
-        render: (r) => `${"\u00A0\u00A0\u00A0".repeat(Math.max(0, r.level - 1))}${r.ten}`,
-        cellStyle: (r) => (r.level <= 1 ? { fontWeight: 700 } : undefined),
-      },
-      { key: "cls", header: "VC/FC", render: (r) => r.cls },
-      ...FY_MONTHS.map((m, i) => ({ key: `m${i}`, header: m.thang, align: "right" as const, render: (r: AcctLine) => fmt(r.vals[i] ?? null) })),
-      {
-        key: "year",
-        header: "Cả năm (các tháng đã có sổ cái)",
-        align: "right" as const,
-        render: (r) => fmt(r.vals.reduce<number | null>((s, v) => (v == null ? s : (s ?? 0) + v), null)),
-      },
-      { key: "formula", header: "Công thức mapping", noTruncate: true, render: (r) => r.formula },
-    ],
-    [],
-  );
-  return <DataTableView columns={columns} rows={lines} fileName="cau-truc-chi-phi-ket-qua" pageSize={100} showFilterRow={false} />;
-}
 
 function SheetTable({ v }: { v: AcctSheetView }) {
   const columns = useMemo<Column<string[]>[]>(
@@ -45,16 +18,21 @@ function SheetTable({ v }: { v: AcctSheetView }) {
   return <DataTableView columns={columns} rows={v.rows} fileName={v.key} pageSize={50} showFilterRow={false} />;
 }
 
-/** "Dạng bảng" khi đã import file kế toán: kết quả, mapping, nguyên các sheet dữ liệu (có thêm Code TC và công thức mapping). */
+/** "Dạng bảng" khi đã import file kế toán: các sheet của template + sheet output có công thức, xuất 1 file xlsx đủ sheet. */
 export function AccountingTables({ res, rows }: { res: AcctResult; rows: CostRow[] }) {
+  const wb = useMemo(() => buildFullWorkbook(res), [res]);
+  const grids = [CS_NAME, MP_NAME, res.model.codeSheet];
   const tabs = [
-    { key: "result", title: "Kết quả cấu trúc" },
-    ...res.views.map((v) => ({ key: v.key, title: v.title })).filter((t) => t.key === "map"),
-    ...res.views.map((v) => ({ key: v.key, title: v.title })).filter((t) => t.key !== "map"),
+    { key: "g:" + CS_NAME, title: "Cấu trúc CP (output)" },
+    { key: "g:" + MP_NAME, title: "Map code" },
+    { key: "g:" + res.model.codeSheet, title: "Code" },
+    ...res.views.filter((v) => v.key !== "map").map((v) => ({ key: v.key, title: v.title })),
     { key: "form", title: "Dạng form (KH / TH)" },
   ];
-  const [tab, setTab] = useState("result");
+  const [tab, setTab] = useState("g:" + CS_NAME);
   const view = res.views.find((v) => v.key === tab);
+  const gname = tab.startsWith("g:") ? tab.slice(2) : null;
+  void grids;
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap items-center gap-1.5">
@@ -71,15 +49,26 @@ export function AccountingTables({ res, rows }: { res: AcctResult; rows: CostRow
             {t.title}
           </button>
         ))}
+        <button
+          type="button"
+          onClick={() => exportFullWorkbook(res)}
+          className="ml-auto flex items-center gap-1.5 rounded-lg border border-[#E36511] bg-[#E36511] px-3 py-1.5 text-sm font-medium text-white hover:opacity-90"
+        >
+          <Download className="size-4" /> Xuất Excel (đủ sheet, có công thức)
+        </button>
       </div>
       <p className="text-xs text-muted-foreground">
-        {tab === "result"
-          ? "Số thực hiện theo cấu trúc sheet Code. Cột Công thức mapping ghi các tên kế toán được cộng vào từng code. Số của file trên trình duyệt, không gửi đi đâu."
-          : tab === "form"
-            ? "Dạng form gốc: KH để trống vì file kế toán chưa có kế hoạch."
-            : (view?.note ?? "")}
+        {gname === CS_NAME
+          ? "Sheet output: công thức cộng theo code từ Map code, cha = trực tiếp + các con. Bấm ô để xem công thức ở thanh fx hoặc bật “Hiện công thức trong ô”."
+          : gname === MP_NAME
+            ? "Tên kế toán → code (tra bảng K:L sheet Code) và SUMIFS theo tháng từ 4 sheet dữ liệu. Dòng 4 phải bằng 0."
+            : gname
+              ? "Sheet Code của template (định nghĩa code và cấu trúc của Tài chính)."
+              : tab === "form"
+                ? "Dạng form gốc: KH để trống vì file kế toán chưa có kế hoạch."
+                : (view?.note ?? "") + " Các cột Code TC / Tính vào / Công thức mapping chỉ để xem trên web, không có trong file xuất."}
       </p>
-      {tab === "result" && <ResultTable lines={res.lines} />}
+      {gname && wb.Sheets[gname] && <SheetGrid key={gname} ws={wb.Sheets[gname]!} name={gname} defaultFormulas={gname !== res.model.codeSheet} />}
       {tab === "form" && <CostFormTable rows={rows} />}
       {view && <SheetTable key={view.key} v={view} />}
     </div>
