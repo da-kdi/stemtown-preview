@@ -305,7 +305,7 @@ export async function parseAccountingFile(file: File, opt: AcctOptions, prevRev:
       const m = monthIdx(cell);
       if (m >= 0 && !mcols.has(m)) mcols.set(m, c);
     });
-    allocInfo[si] = { sheet: sheetNameOf(wb, sheet), hdr: h.row + 1, nameCol: colLetter(cN), branchCol: colLetter(cB), lastCol: colLetter(maxCols(g) - 1), r1: h.row + 2, r2: Math.max(g.length + 500, 3000) };
+    allocInfo[si] = { sheet: sheetNameOf(wb, sheet), hdr: h.row + 1, nameCol: colLetter(cN), branchCol: colLetter(cB), lastCol: colLetter(maxCols(g) - 1), r1: h.row + 2, r2: Math.max(g.length + 300, 1000) };
     const info = new Map<number, string[]>();
     for (let r = h.row + 1; r < g.length; r++) {
       const row = g[r] ?? [];
@@ -451,7 +451,7 @@ export async function parseAccountingFile(file: File, opt: AcctOptions, prevRev:
     rev: revRows,
     kNames,
     srcs: {
-      led: { sheet: sheetNameOf(wb, "Data chi phí tổng"), hdr: hl.row + 1, nameCol: colLetter(cName), branchCol: cSite >= 0 ? colLetter(cSite) : "", lastCol: colLetter(maxCols(gl) - 1), r1: hl.row + 2, r2: Math.max(gl.length + 2000, 10000), amtCol: colLetter(cAmt), perCol: colLetter(cPer), dataCol: cData >= 0 ? colLetter(cData) : "", siteCol: cSite >= 0 ? colLetter(cSite) : "" },
+      led: { sheet: sheetNameOf(wb, "Data chi phí tổng"), hdr: hl.row + 1, nameCol: colLetter(cName), branchCol: cSite >= 0 ? colLetter(cSite) : "", lastCol: colLetter(maxCols(gl) - 1), r1: hl.row + 2, r2: Math.max(gl.length + 1500, 3000), amtCol: colLetter(cAmt), perCol: colLetter(cPer), dataCol: cData >= 0 ? colLetter(cData) : "", siteCol: cSite >= 0 ? colLetter(cSite) : "" },
       alloc: allocInfo,
     },
     led: ledFacts,

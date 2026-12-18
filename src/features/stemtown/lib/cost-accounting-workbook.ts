@@ -183,17 +183,21 @@ export function buildOutputSheets(M: AcctModel, codeWs?: XLSX.WorkSheet): { cs: 
   putCol(2, `IF(${B_}="","",IFERROR(VLOOKUP(${B_},${CS}$A$${CS_FIRST}:$C$${lastStruct},3,0),""))`, (k) => classOfCode(names[k]?.code ?? ""));
   for (let m = 0; m < 12; m++) {
     const dC = L(blk.led + m);
-    const parts = [rng(led.sheet, led.amtCol!, led.r1, led.r2), rng(led.sheet, led.nameCol, led.r1, led.r2), A_];
-    if (led.siteCol) parts.push(rng(led.sheet, led.siteCol, led.r1, led.r2), kvRef);
-    if (led.dataCol) parts.push(rng(led.sheet, led.dataCol, led.r1, led.r2), loaiRef);
-    const per = rng(led.sheet, led.perCol!, led.r1, led.r2);
-    parts.push(per, `">="&${dC}$5`, per, `"<="&EOMONTH(${dC}$5,0)`);
-    putCol(blk.led + m, `IF(${A_}="",0,SUMIFS(${parts.join(",")}))`, (k) => (names[k] ? (ledV[k]![m] ?? 0) : 0));
+    // Google Sheets không mở rộng SUMIFS khi tiêu chí là mảng → dùng MMULT (ma trận điều kiện × cột số), chạy được cả Excel lẫn Sheets
+    const T = (col: string) => `TRANSPOSE(${rng(led.sheet, col, led.r1, led.r2)})`;
+    const conds = [`(${A_}=${T(led.nameCol)})`];
+    if (led.siteCol) conds.push(`(${T(led.siteCol)}=${kvRef})`);
+    if (led.dataCol) conds.push(`(((${T(led.dataCol)}=${loaiRef})+(${loaiRef}="*")*(${T(led.dataCol)}<>""))>0)`);
+    conds.push(`(${T(led.perCol!)}>=${dC}$5)`, `(${T(led.perCol!)}<=EOMONTH(${dC}$5,0))`);
+    const amt = rng(led.sheet, led.amtCol!, led.r1, led.r2);
+    putCol(blk.led + m, `IF(${A_}="",0,MMULT(${conds.join("*")},IF(ISNUMBER(${amt}),${amt},0)))`, (k) => (names[k] ? (ledV[k]![m] ?? 0) : 0));
     (["ccdc", "cptt", "tscd"] as const).forEach((key, si) => {
       const s = M.srcs.alloc[si];
       const c = L(blk[key] + m);
       if (!s) { putCol(blk[key] + m, "0", () => 0); return; }
-      const body = `SUMIFS(INDEX(${q(s.sheet)}$A$${s.r1}:$${s.lastCol}$${s.r2},0,MATCH(${c}$5,${q(s.sheet)}$A$${s.hdr}:$${s.lastCol}$${s.hdr},0)),${rng(s.sheet, s.nameCol, s.r1, s.r2)},${A_},${rng(s.sheet, s.branchCol, s.r1, s.r2)},${kvRef})`;
+      const col = `INDEX(${q(s.sheet)}$A$${s.r1}:$${s.lastCol}$${s.r2},0,MATCH(${c}$5,${q(s.sheet)}$A$${s.hdr}:$${s.lastCol}$${s.hdr},0))`;
+      const TT = (cl: string) => `TRANSPOSE(${rng(s.sheet, cl, s.r1, s.r2)})`;
+      const body = `MMULT((${A_}=${TT(s.nameCol)})*(${TT(s.branchCol)}=${kvRef}),IF(ISNUMBER(${col}),${col},0))`;
       putCol(blk[key] + m, `IF(${A_}="",0,IFERROR(${body},0))`, (k) => (names[k] ? (alV[si]![k]![m] ?? 0) : 0));
     });
     const [p, qq, t] = [colR(blk.ccdc + m), colR(blk.cptt + m), colR(blk.tscd + m)];
