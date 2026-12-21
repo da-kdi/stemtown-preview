@@ -92,7 +92,7 @@ const fmtN = (v: number) => new Intl.NumberFormat("vi-VN", { maximumFractionDigi
 function sheetView(key: string, title: string, note: string, g: Grid, hdrRow: number, extraHead: string[], extra: (r: number) => string[]): AcctSheetView {
   const hrow = g[hdrRow] ?? [];
   const cols: number[] = [];
-  const headers: string[] = [...extraHead];
+  const headers: string[] = [];
   const kind: ("amt" | "date" | "txt")[] = [];
   hrow.forEach((h, c) => {
     const isSerial = typeof h === "number" && h > 30000 && h < 80000;
@@ -102,13 +102,13 @@ function sheetView(key: string, title: string, note: string, g: Grid, hdrRow: nu
     headers.push(label);
     kind.push(isSerial || AMOUNT_HDR.test(label) ? "amt" : DATE_HDR.test(label) ? "date" : "txt");
   });
-  const right = [...extraHead.map(() => false), ...kind.map((k) => k === "amt")];
+  headers.push(...extraHead); // cột thêm của dashboard đặt SAU các cột gốc để giữ nguyên thứ tự như Google Sheets
+  const right = [...kind.map((k) => k === "amt"), ...extraHead.map(() => false)];
   const rows: string[][] = [];
   for (let r = hdrRow + 1; r < g.length; r++) {
     const row = g[r] ?? [];
     if (!cols.some((c) => row[c] !== null && row[c] !== undefined && row[c] !== "")) continue;
     rows.push([
-      ...extra(r),
       ...cols.map((c, k) => {
         const v = row[c];
         if (v === null || v === undefined || v === "") return "";
@@ -118,6 +118,7 @@ function sheetView(key: string, title: string, note: string, g: Grid, hdrRow: nu
         }
         return String(v).replace(/\s+/g, " ").trim();
       }),
+      ...extra(r),
     ]);
   }
   return { key, title, note, headers, right, rows };

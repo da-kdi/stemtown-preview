@@ -137,7 +137,7 @@ export function buildOutputSheets(M: AcctModel, codeWs?: XLSX.WorkSheet): { cs: 
   const aliasLast = 6 + Math.max(alias.length, 10) + 10;
   const mp = new Sheet();
   mp.txt(1, 0, "Map: tên kế toán (Mã thống kê / Mã phí) → code tài chính, và số theo tháng của từng nguồn");
-  mp.txt(2, 0, "Mỗi cột chỉ có MỘT công thức mảng ở dòng " + FIRST + " (ô đầu cột), tự chạy xuống hết cột (như ARRAYFORMULA). Tên kế toán mới: gõ thêm ở cột A, không cần kéo công thức. Dòng 4 phải bằng 0.");
+  mp.txt(2, 0, "Cột Code TC và VC/FC dùng một công thức mảng ở dòng " + FIRST + " (tự chạy cả cột). Các cột số là công thức từng dòng (copy xuống nếu thêm dòng) vì Google Sheets không mở rộng SUMIFS trong ARRAYFORMULA. Dòng 4 phải bằng 0.");
   mp.txt(4, 0, "Chưa map (tổng nguồn − tổng đã map)");
   mp.txt(5, 0, "Tên kế toán (Mã thống kê / Mã phí)");
   mp.txt(5, 1, "Code TC");
@@ -181,30 +181,38 @@ export function buildOutputSheets(M: AcctModel, codeWs?: XLSX.WorkSheet): { cs: 
   };
   putCol(1, `IF(${A_}="","",IFERROR(""&VLOOKUP(${A_},${CODE}$${lay.kCol}$${lay.r1}:$${lay.lCol}$${lay.r2},2,0),IFERROR(""&VLOOKUP(${A_},${aliasRng},3,0),"")))`, (k) => names[k]?.code ?? "");
   putCol(2, `IF(${B_}="","",IFERROR(VLOOKUP(${B_},${CS}$A$${CS_FIRST}:$C$${lastStruct},3,0),""))`, (k) => classOfCode(names[k]?.code ?? ""));
+  // Cột số: công thức từng dòng (SUMIFS). Google Sheets không mở rộng SUMIFS trong ARRAYFORMULA nên không dùng công thức mảng ở các cột này.
+  const putRows = (c: number, fx: (i: number) => string, get: (k: number) => number) => {
+    for (let i = FIRST; i <= LAST; i++) mp.n(i, c, get(i - FIRST), fx(i));
+  };
   for (let m = 0; m < 12; m++) {
     const dC = L(blk.led + m);
-    // Google Sheets không mở rộng SUMIFS khi tiêu chí là mảng → dùng MMULT (ma trận điều kiện × cột số), chạy được cả Excel lẫn Sheets
-    const T = (col: string) => `TRANSPOSE(${rng(led.sheet, col, led.r1, led.r2)})`;
-    const conds = [`(${A_}=${T(led.nameCol)})`];
-    if (led.siteCol) conds.push(`(${T(led.siteCol)}=${kvRef})`);
-    if (led.dataCol) conds.push(`(((${T(led.dataCol)}=${loaiRef})+(${loaiRef}="*")*(${T(led.dataCol)}<>""))>0)`);
-    conds.push(`(${T(led.perCol!)}>=${dC}$5)`, `(${T(led.perCol!)}<=EOMONTH(${dC}$5,0))`);
-    const amt = rng(led.sheet, led.amtCol!, led.r1, led.r2);
-    putCol(blk.led + m, `IF(${A_}="",0,MMULT(${conds.join("*")},IF(ISNUMBER(${amt}),${amt},0)))`, (k) => (names[k] ? (ledV[k]![m] ?? 0) : 0));
+    putRows(
+      blk.led + m,
+      (i) => {
+        const parts = [rng(led.sheet, led.amtCol!, led.r1, led.r2), rng(led.sheet, led.nameCol, led.r1, led.r2), `$A${i}`];
+        if (led.siteCol) parts.push(rng(led.sheet, led.siteCol, led.r1, led.r2), kvRef);
+        if (led.dataCol) parts.push(rng(led.sheet, led.dataCol, led.r1, led.r2), loaiRef);
+        const per = rng(led.sheet, led.perCol!, led.r1, led.r2);
+        parts.push(per, `">="&${dC}$5`, per, `"<="&EOMONTH(${dC}$5,0)`);
+        return `IF($A${i}="",0,SUMIFS(${parts.join(",")}))`;
+      },
+      (k) => (names[k] ? (ledV[k]![m] ?? 0) : 0),
+    );
     (["ccdc", "cptt", "tscd"] as const).forEach((key, si) => {
       const s = M.srcs.alloc[si];
       const c = L(blk[key] + m);
-      if (!s) { putCol(blk[key] + m, "0", () => 0); return; }
-      const col = `INDEX(${q(s.sheet)}$A$${s.r1}:$${s.lastCol}$${s.r2},0,MATCH(${c}$5,${q(s.sheet)}$A$${s.hdr}:$${s.lastCol}$${s.hdr},0))`;
-      const TT = (cl: string) => `TRANSPOSE(${rng(s.sheet, cl, s.r1, s.r2)})`;
-      const body = `MMULT((${A_}=${TT(s.nameCol)})*(${TT(s.branchCol)}=${kvRef}),IF(ISNUMBER(${col}),${col},0))`;
-      putCol(blk[key] + m, `IF(${A_}="",0,IFERROR(${body},0))`, (k) => (names[k] ? (alV[si]![k]![m] ?? 0) : 0));
+      if (!s) { putRows(blk[key] + m, () => "0", () => 0); return; }
+      putRows(
+        blk[key] + m,
+        (i) => `IF($A${i}="",0,IFERROR(SUMIFS(INDEX(${q(s.sheet)}$A$${s.r1}:$${s.lastCol}$${s.r2},0,MATCH(${c}$5,${q(s.sheet)}$A$${s.hdr}:$${s.lastCol}$${s.hdr},0)),${rng(s.sheet, s.nameCol, s.r1, s.r2)},$A${i},${rng(s.sheet, s.branchCol, s.r1, s.r2)},${kvRef}),0))`,
+        (k) => (names[k] ? (alV[si]![k]![m] ?? 0) : 0),
+      );
     });
-    const [p, qq, t] = [colR(blk.ccdc + m), colR(blk.cptt + m), colR(blk.tscd + m)];
-    const d = colR(blk.led + m);
-    putCol(
+    const [p, qq, t, d] = [L(blk.ccdc + m), L(blk.cptt + m), L(blk.tscd + m), L(blk.led + m)];
+    putRows(
       blk.use + m,
-      `(${B_}<>"")*(${CS}${L(3 + m)}$7=1)*IF(LEFT(${B_},2)="7.",${p}+${qq}+${t},${d}+${CS}$C$5*(${p}+${qq}+${t}))*IF(LEFT(${B_},1)="A",${CS}$C$6,1)`,
+      (i) => `IF(OR($B${i}="",${CS}${L(3 + m)}$7=0),0,IF(LEFT($B${i},2)="7.",${p}${i}+${qq}${i}+${t}${i},${d}${i}+${CS}$C$5*(${p}${i}+${qq}${i}+${t}${i}))*IF(LEFT($B${i},1)="A",${CS}$C$6,1))`,
       (k) => (names[k] ? (useV[k]![m] ?? 0) : 0),
     );
   }
@@ -243,7 +251,7 @@ export function buildOutputSheets(M: AcctModel, codeWs?: XLSX.WorkSheet): { cs: 
     else cs.txt(r, 2, val);
     cs.txt(r, 3, note);
   }
-  cs.txt(2, 0, "Mỗi cột có MỘT công thức mảng ở dòng " + CS_FIRST + " (ô đầu cột), tự chạy cho cả cột (như ARRAYFORMULA). Dòng khớp từng dòng bảng trái sheet Code.");
+  cs.txt(2, 0, "Cột Code, Tên, VC/FC dùng công thức mảng ở dòng " + CS_FIRST + "; cột số là công thức từng dòng (SUMPRODUCT). Dòng khớp từng dòng bảng trái sheet Code.");
   cs.txt(7, 1, "Tháng có sổ cái (1 = đã chốt, 0 = chưa có dòng nào)");
   cs.txt(8, 0, "Code");
   cs.txt(8, 1, "Tên khoản mục");
@@ -288,17 +296,19 @@ export function buildOutputSheets(M: AcctModel, codeWs?: XLSX.WorkSheet): { cs: 
     (i) => classOfCode(srows[i]!.code),
   );
   const mpB = `${MP}$B$${FIRST}:$B$${LAST}`;
-  const mpBt = `TRANSPOSE(${mpB})`;
   const rowsVal = (i: number, m: number) => rollup(srows[i]!.code, m);
   for (let m = 0; m < 12; m++) {
     const ucol = L(blk.use + m);
-    csArr(
-      3 + m,
-      `MMULT(((${mpBt}=${rangeA})+(LEFT(${mpBt},LEN(${rangeA})+1)=${rangeA}&"."))*(${rangeA}<>""),${MP}${ucol}$${FIRST}:${ucol}$${LAST})`,
-      (i) => rowsVal(i, m),
-    );
+    const U = `${MP}${ucol}$${FIRST}:${ucol}$${LAST}`;
+    srows.forEach((_, i) => {
+      const r = S1 + i;
+      cs.n(r, 3 + m, rowsVal(i, m), `IF($A${r}="",0,SUMPRODUCT(((${mpB}=$A${r})+(LEFT(${mpB},LEN($A${r})+1)=$A${r}&"."))*${U}))`);
+    });
   }
-  csArr(15, `MMULT($D$${S1}:$O$${lastStruct},ROW($1:$12)^0)`, (i) => Array.from({ length: 12 }, (_, m) => rowsVal(i, m)).reduce((a, v) => a + v, 0));
+  srows.forEach((_, i) => {
+    const r = S1 + i;
+    cs.n(r, 15, Array.from({ length: 12 }, (_, m) => rowsVal(i, m)).reduce((a, v) => a + v, 0), `SUM(D${r}:O${r})`);
+  });
 
   // tổng
   const t0 = lastStruct + 2;

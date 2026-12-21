@@ -12,7 +12,7 @@ import { cn } from "@/lib/utils";
 
 function SheetTable({ v }: { v: AcctSheetView }) {
   const columns = useMemo<Column<string[]>[]>(
-    () => v.headers.map((h, i) => ({ key: `c${i}`, header: h, align: v.right[i] ? ("right" as const) : undefined, noTruncate: i < 4 && h !== "Dòng", render: (r: string[]) => r[i] ?? "" })),
+    () => v.headers.map((h, i) => ({ key: `c${i}`, header: h, align: v.right[i] ? ("right" as const) : undefined, noTruncate: ["Code TC", "Tính vào", "Công thức mapping"].includes(h), render: (r: string[]) => r[i] ?? "" })),
     [v],
   );
   return <DataTableView columns={columns} rows={v.rows} fileName={v.key} pageSize={50} showFilterRow={false} />;
