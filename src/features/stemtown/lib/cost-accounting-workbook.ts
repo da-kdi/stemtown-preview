@@ -1,4 +1,4 @@
-import * as XLSX from "xlsx";
+import * as XLSX from "xlsx-js-style";
 
 import type { AcctModel, AcctResult } from "./cost-accounting-import";
 
@@ -41,6 +41,26 @@ class Sheet {
     this.ws["!cols"] = widths.map((wch) => ({ wch }));
     return this.ws;
   }
+}
+
+/* ---------- định dạng (giống bảng form KH/TT của dashboard) ---------- */
+const BLUE = "1C4C97";
+const LBLUE = "E8F0FB";
+const MBLUE = "DCEBFA";
+const ORANGE = "E36511";
+const FONT = "Segoe UI";
+const thin = { style: "thin", color: { rgb: "D5DEEE" } };
+const BORDER = { top: thin, bottom: thin, left: thin, right: thin };
+const fillOf = (rgb: string) => ({ patternType: "solid", fgColor: { rgb } });
+type St = Record<string, unknown>;
+const font = (o: Record<string, unknown> = {}) => ({ name: FONT, sz: 10, ...o });
+function paint(ws: XLSX.WorkSheet, r: number, c: number, st: St) {
+  const a = XLSX.utils.encode_cell({ r: r - 1, c });
+  const cell = (ws[a] as XLSX.CellObject | undefined) ?? ((ws[a] = { t: "s", v: "" }) as XLSX.CellObject);
+  (cell as unknown as { s: St }).s = { ...((cell as unknown as { s?: St }).s ?? {}), ...st };
+}
+function paintRow(ws: XLSX.WorkSheet, r: number, c0: number, c1: number, st: St | ((c: number) => St)) {
+  for (let c = c0; c <= c1; c++) paint(ws, r, c, typeof st === "function" ? st(c) : st);
 }
 
 export function buildOutputSheets(M: AcctModel, codeWs?: XLSX.WorkSheet): { cs: XLSX.WorkSheet; mp: XLSX.WorkSheet } {
@@ -348,6 +368,55 @@ export function buildOutputSheets(M: AcctModel, codeWs?: XLSX.WorkSheet): { cs: 
     cs.n(r, 15, vals.reduce((a, v) => a + v, 0), `SUM(D${r}:O${r})`);
   });
   const csWs = cs.done([8, 62, 9, ...Array.from({ length: 13 }, () => 14), 12, 12]);
+  // ---------- định dạng sheet Cấu trúc CP ----------
+  const hasKid = (code: string) => srows.some((x) => x.code.startsWith(code + "."));
+  paint(csWs, 1, 0, { font: font({ sz: 14, bold: true, color: { rgb: BLUE } }) });
+  paint(csWs, 2, 0, { font: font({ italic: true, color: { rgb: "7A869A" } }) });
+  for (let r = 3; r <= 6; r++) {
+    paint(csWs, r, 1, { font: font({ color: { rgb: "334155" } }) });
+    paint(csWs, r, 2, { font: font({ bold: true, color: { rgb: ORANGE } }), fill: fillOf("FDEBDD"), border: BORDER, alignment: { horizontal: "center" } });
+    paint(csWs, r, 3, { font: font({ italic: true, color: { rgb: "7A869A" } }) });
+  }
+  paintRow(csWs, 7, 1, 14, (c) => ({ font: font({ italic: true, color: { rgb: "7A869A" } }), alignment: { horizontal: c === 1 ? "left" : "center" } }));
+  paintRow(csWs, 8, 0, 17, (c) => ({ font: font({ bold: true, color: { rgb: "FFFFFF" } }), fill: fillOf(BLUE), border: { top: thin, bottom: thin, left: { style: "thin", color: { rgb: "FFFFFF" } }, right: { style: "thin", color: { rgb: "FFFFFF" } } }, alignment: { horizontal: c === 1 ? "left" : "center", vertical: "center" } }));
+  srows.forEach((x, i) => {
+    const r = S1 + i;
+    const depth = x.code ? x.code.split(".").length : 0;
+    const isTotalCode = /^[A-Z]$/.test(x.code);
+    const section = /^\d+$/.test(x.code) || (/^A\d$/.test(x.code) && hasKid(x.code));
+    const base = isTotalCode
+      ? { font: font({ bold: true, color: { rgb: BLUE } }), fill: fillOf(MBLUE) }
+      : section
+        ? { font: font({ bold: true, color: { rgb: BLUE } }), fill: fillOf(LBLUE) }
+        : { font: font({ color: { rgb: "1F2937" } }) };
+    paintRow(csWs, r, 0, 15, (c) => ({
+      ...base,
+      border: BORDER,
+      alignment: c === 1 ? { horizontal: "left", indent: Math.max(0, depth - 1) * (section || isTotalCode ? 0 : 1) + (section || isTotalCode ? 0 : 1) } : c === 0 || c === 2 ? { horizontal: "center" } : { horizontal: "right" },
+      ...(c === 2 && !(section || isTotalCode) ? { font: font({ color: { rgb: ORANGE } }) } : {}),
+    }));
+    paintRow(csWs, r, 16, 17, { font: font({ sz: 8, color: { rgb: "9AA5B8" } }), alignment: { horizontal: "center" } });
+  });
+  paintRow(csWs, t0, 1, 15, (c) => ({ font: font({ bold: true, color: { rgb: BLUE } }), fill: fillOf(MBLUE), border: BORDER, alignment: { horizontal: c === 1 ? "left" : "right" } }));
+  paintRow(csWs, t0 + 1, 1, 15, (c) => ({ font: font({ bold: true, color: { rgb: BLUE } }), fill: fillOf(MBLUE), border: BORDER, alignment: { horizontal: c === 1 ? "left" : "right" } }));
+  paintRow(csWs, t0 + 2, 1, 15, (c) => ({ font: font({ bold: true, color: { rgb: "FFFFFF" } }), fill: fillOf(BLUE), border: BORDER, alignment: { horizontal: c === 1 ? "left" : "right" } }));
+  paintRow(csWs, r0, 1, 15, { font: font({ bold: true, color: { rgb: BLUE } }), fill: fillOf(LBLUE), border: BORDER });
+  for (let k = 1; k <= 3; k++) paintRow(csWs, r0 + k, 1, 15, (c) => ({ font: font({ color: { rgb: "1F2937" } }), border: BORDER, alignment: { horizontal: c === 1 ? "left" : "right" } }));
+  csWs["!rows"] = [];
+  (csWs["!rows"] as { hpt?: number }[])[7] = { hpt: 24 };
+
+  // ---------- định dạng sheet Map code ----------
+  paint(mpWs, 1, 0, { font: font({ sz: 14, bold: true, color: { rgb: BLUE } }) });
+  paint(mpWs, 2, 0, { font: font({ italic: true, color: { rgb: "7A869A" } }) });
+  for (const [c0] of [...titles, [AL, ""] as [number, string]]) {
+    const w = c0 === AL ? 3 : 12;
+    paintRow(mpWs, 3, c0, c0 + w - 1, { font: font({ bold: true, color: { rgb: BLUE } }), fill: fillOf(LBLUE) });
+  }
+  paintRow(mpWs, 4, 0, 62, (c) => ({ font: font({ italic: true, color: { rgb: "7A869A" } }), ...(c >= 3 ? { alignment: { horizontal: "right" } } : {}) }));
+  paintRow(mpWs, 5, 0, AL + 2, (c) => (c === 63 ? {} : { font: font({ bold: true, color: { rgb: "FFFFFF" } }), fill: fillOf(BLUE), border: { top: thin, bottom: thin, left: { style: "thin", color: { rgb: "FFFFFF" } }, right: { style: "thin", color: { rgb: "FFFFFF" } } }, alignment: { horizontal: c === 0 ? "left" : "center", vertical: "center" } }));
+  for (let r = FIRST; r <= LAST; r++) {
+    paintRow(mpWs, r, 0, 62, (c) => ({ font: c === 2 ? font({ color: { rgb: ORANGE } }) : font({ color: { rgb: "1F2937" } }), border: BORDER, ...(c === 1 || c === 2 ? { alignment: { horizontal: "center" } } : c >= 3 ? { alignment: { horizontal: "right" } } : {}), ...(c >= blk.use && r % 2 === 0 ? { fill: fillOf("F6F9FE") } : {}) }));
+  }
   return { cs: csWs, mp: mpWs };
 }
 

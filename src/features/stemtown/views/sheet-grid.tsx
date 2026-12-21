@@ -1,10 +1,27 @@
 import { useMemo, useState } from "react";
-import * as XLSX from "xlsx";
+import * as XLSX from "xlsx-js-style";
+import type { CSSProperties } from "react";
 
 import { cn } from "@/lib/utils";
 
 const vn = new Intl.NumberFormat("vi-VN", { maximumFractionDigits: 2 });
 const PAGE = 100;
+
+type Sty = { font?: { bold?: boolean; italic?: boolean; sz?: number; color?: { rgb?: string } }; fill?: { fgColor?: { rgb?: string } }; alignment?: { horizontal?: string; indent?: number } };
+/** Style của ô (cùng bộ style ghi ra file xlsx) → CSS, để xem trên web giống file xuất. */
+function cssOf(c: XLSX.CellObject | undefined): CSSProperties {
+  const st = (c as unknown as { s?: Sty } | undefined)?.s;
+  if (!st) return {};
+  const o: CSSProperties = {};
+  if (st.font?.bold) o.fontWeight = 700;
+  if (st.font?.italic) o.fontStyle = "italic";
+  if (st.font?.sz) o.fontSize = st.font.sz >= 14 ? 15 : st.font.sz <= 8 ? 10 : 12;
+  if (st.font?.color?.rgb) o.color = "#" + st.font.color.rgb;
+  if (st.fill?.fgColor?.rgb) o.backgroundColor = "#" + st.fill.fgColor.rgb;
+  if (st.alignment?.horizontal) o.textAlign = st.alignment.horizontal as CSSProperties["textAlign"];
+  if (st.alignment?.indent) o.paddingLeft = 6 + st.alignment.indent * 14;
+  return o;
+}
 
 type Arr = { f: string; origin: string };
 function show(c: XLSX.CellObject | undefined, formulas: boolean, arr?: Arr): string {
@@ -103,8 +120,8 @@ export function SheetGrid({ ws, name, defaultFormulas = false, freezeCols = 0 }:
                       key={c}
                       onClick={() => setSel(addr)}
                       title={ar ? `ARRAYFORMULA ở ${ar.origin}` : cell?.f ? "=" + cell.f : undefined}
-                      className={cn("cursor-cell border border-input px-1.5 py-0.5", isNum && "text-right tabular-nums", sel === addr && "outline outline-2 outline-[#2C8FF9]", (cell?.f || ar) && !formulas && "bg-[#2C8FF9]/[0.04]")}
-                      style={{ maxWidth: formulas && cell?.f ? 380 : 420, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", ...(freezeCols && c < freezeCols ? {} : {}) }}
+                      className={cn("cursor-cell border border-input px-1.5 py-0.5", isNum && "text-right tabular-nums", sel === addr && "outline outline-2 outline-[#2C8FF9]")}
+                      style={{ maxWidth: formulas && cell?.f ? 380 : 420, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", ...cssOf(cell) }}
                     >
                       {txt}
                     </td>
