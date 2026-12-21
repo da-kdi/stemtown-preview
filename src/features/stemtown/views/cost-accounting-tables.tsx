@@ -35,7 +35,16 @@ export function AccountingTables({ res, rows }: { res: AcctResult; rows: CostRow
   void grids;
   return (
     <div className="space-y-3">
-      <div className="flex flex-wrap items-end gap-x-1 gap-y-2 border-b border-border">
+      <div className="flex justify-end">
+        <button
+          type="button"
+          onClick={() => exportFullWorkbook(res)}
+          className="flex items-center gap-1.5 rounded-lg border border-[#E36511] bg-[#E36511] px-3 py-1.5 text-sm font-medium text-white hover:opacity-90"
+        >
+          <Download className="size-4" /> Xuất Excel (đủ sheet, có công thức)
+        </button>
+      </div>
+      <div className="flex flex-wrap items-end gap-x-2 gap-y-2 border-b border-border pb-3">
         <div className="flex min-w-0 flex-1 flex-wrap items-end gap-x-1" role="tablist">
           {tabs.map((t) => (
             <button
@@ -45,21 +54,14 @@ export function AccountingTables({ res, rows }: { res: AcctResult; rows: CostRow
               aria-selected={tab === t.key}
               onClick={() => setTab(t.key)}
               className={cn(
-                "-mb-px border-b-2 px-3 pb-2 pt-1 text-sm font-medium transition-colors",
-                tab === t.key ? "border-[#1C4C97] font-semibold text-[#1C4C97]" : "border-transparent text-muted-foreground hover:border-[#88CBF1] hover:text-foreground",
+                "border-b-[3px] px-4 pb-2 pt-1 text-sm font-medium transition-colors",
+                tab === t.key ? "border-[#2C8FF9] font-semibold text-[#2C8FF9]" : "border-transparent text-muted-foreground hover:text-foreground",
               )}
             >
               {t.title}
             </button>
           ))}
         </div>
-        <button
-          type="button"
-          onClick={() => exportFullWorkbook(res)}
-          className="mb-1.5 ml-auto flex items-center gap-1.5 rounded-lg border border-[#E36511] bg-[#E36511] px-3 py-1.5 text-sm font-medium text-white hover:opacity-90"
-        >
-          <Download className="size-4" /> Xuất Excel (đủ sheet, có công thức)
-        </button>
       </div>
       <p className="text-xs text-muted-foreground">
         {gname === CS_NAME
