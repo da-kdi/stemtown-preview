@@ -1,6 +1,7 @@
-import { useCan } from "@/features/stemtown/lib/access";
-import { ArrowUpToLine, Database, Download, FileSpreadsheet, Gauge, Landmark, Percent, RotateCcw, Upload, Wallet } from "lucide-react";
-import { Fragment, useMemo, useRef, useState } from "react";
+import { useAccess, useCan } from "@/features/stemtown/lib/access";
+import { clearAcct, loadAcct, saveAcct } from "@/features/stemtown/lib/acct-store";
+import { ArrowUpToLine, Database, Download, FileSpreadsheet, Gauge, Landmark, Percent, RotateCcw, Trash2, Upload, Wallet } from "lucide-react";
+import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import {
   Bar,
   BarChart,
@@ -320,6 +321,9 @@ export function CostStructurePage() {
   const fileRef = useRef<HTMLInputElement>(null);
   const acctRef = useRef<HTMLInputElement>(null);
   const [acct, setAcct] = useState<{ file: File; opt: AcctOptions; res: AcctResult | null } | null>(null);
+  const { eff } = useAccess();
+  const [savedAt, setSavedAt] = useState<number | null>(null);
+  const [askDel, setAskDel] = useState(false);
   const COST = data.chiPhi;
   const REV = data.doanhThu;
   const [nhom, setNhom] = useState("");
@@ -838,11 +842,17 @@ export function CostStructurePage() {
     }
   }
   /** Import file kế toán (sheet Code + Data chi phí tổng + CCDC + CPTT + TSCĐ). */
-  async function runAcct(file: File, opt: AcctOptions) {
+  async function runAcct(file: File, opt: AcctOptions, opts?: { restored?: number }) {
     try {
       const prev = imported ? data.doanhThu : [];
       const res = await parseAccountingFile(file, opt, prev);
       setAcct({ file, opt, res });
+      setAskDel(false);
+      if (opts?.restored) setSavedAt(opts.restored);
+      else {
+        const at = Date.now();
+        void saveAcct(eff.id, { name: file.name, savedAt: at, opt, buf: res.buf }).then((ok) => setSavedAt(ok ? at : null));
+      }
       setData(res.data);
       saveData(res.data);
       setImported(true);
@@ -851,7 +861,7 @@ export function CostStructurePage() {
       setThang("");
       setStatus({
         kind: "ok",
-        text: `Đã map "${file.name}": ${res.months} tháng có sổ cái, ${res.leaves} khoản mục theo sheet Code.${res.warnings.length ? ` Lưu ý: ${res.warnings.join(" ")}` : ""}`,
+        text: `${opts?.restored ? "Đã mở lại file kế toán lưu từ lần trước: " : "Đã map "}"${file.name}": ${res.months} tháng có sổ cái, ${res.leaves} khoản mục theo sheet Code.${res.warnings.length ? ` Lưu ý: ${res.warnings.join(" ")}` : ""}`,
       });
     } catch (err) {
       setAcct((a) => (a ? { ...a, res: null } : a));
@@ -864,6 +874,28 @@ export function CostStructurePage() {
     setAcct({ ...acct, opt });
     void runAcct(acct.file, opt);
   };
+  /** Mở lại file kế toán lưu gần nhất của tài khoản đang dùng. */
+  useEffect(() => {
+    let live = true;
+    void loadAcct(eff.id).then((v) => {
+      if (!live || !v) return;
+      void runAcct(new File([v.buf], v.name), { ...ACCT_DEFAULTS, ...v.opt }, { restored: v.savedAt });
+    });
+    return () => {
+      live = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [eff.id]);
+  async function deleteAcct() {
+    await clearAcct(eff.id);
+    clearSaved();
+    setData(SAMPLE);
+    setAcct(null);
+    setImported(false);
+    setSavedAt(null);
+    setAskDel(false);
+    setStatus({ kind: "ok", text: "Đã xóa file kế toán đã lưu và dữ liệu đã nhập. Dashboard về dữ liệu mẫu." });
+  }
   function resetSample() {
     clearSaved();
     setData(SAMPLE);
@@ -974,6 +1006,22 @@ export function CostStructurePage() {
       {acct && (
         <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 rounded-md border bg-muted/30 px-3 py-2 text-xs">
           <span className="font-semibold">Tùy chọn map file kế toán</span>
+          <span className="flex items-center gap-2 rounded border bg-background px-2 py-0.5 text-muted-foreground">
+            <FileSpreadsheet className="size-3.5" />
+            {savedAt ? `Đã lưu "${acct.file.name}" · ${new Date(savedAt).toLocaleString("vi-VN")}` : "Chưa lưu được trên trình duyệt này"}
+            {savedAt && canImp && !askDel && (
+              <button type="button" className="flex items-center gap-1 text-[#E36511] hover:underline" onClick={() => setAskDel(true)}>
+                <Trash2 className="size-3.5" /> Xóa dữ liệu đã lưu
+              </button>
+            )}
+            {askDel && (
+              <span className="flex items-center gap-2">
+                <span className="text-foreground">Xóa file và số liệu đã nhập?</span>
+                <button type="button" className="font-semibold text-[#E36511] hover:underline" onClick={() => void deleteAcct()}>Xóa</button>
+                <button type="button" className="hover:underline" onClick={() => setAskDel(false)}>Giữ lại</button>
+              </span>
+            )}
+          </span>
           <label className="flex items-center gap-1.5">
             Khu vực
             <input
