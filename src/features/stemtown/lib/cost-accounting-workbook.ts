@@ -13,6 +13,7 @@ import type { AcctModel, AcctResult } from "./cost-accounting-import";
 
 export const CS_NAME = "Cấu trúc CP";
 export const MP_NAME = "Map code";
+export const GUIDE_NAME = "Hướng dẫn";
 const NUM = '#,##0;-#,##0;"-"';
 const MON = '"T"mm.yy';
 const FIRST = 6; // dòng đầu tiên của danh sách tên ở Map code
@@ -420,6 +421,75 @@ export function buildOutputSheets(M: AcctModel, codeWs?: XLSX.WorkSheet): { cs: 
   return { cs: csWs, mp: mpWs };
 }
 
+
+/** Sheet cuối: giải thích logic mapping để người dùng tự kiểm tra. */
+export function buildGuideSheet(M: AcctModel): XLSX.WorkSheet {
+  const { opt } = M;
+  const led = M.srcs.led;
+  const ex = M.kNames.find((k) => /^\d+\.\d+$/.test(k.code)) ?? M.kNames[0];
+  const exRev = M.kNames.find((k) => /^A\d$/.test(k.code));
+  const loai = opt.loaiData === "ALL" ? "tất cả (không lọc)" : opt.loaiData;
+  type Row = [string, string];
+  const rows: (Row | "gap")[] = [
+    ["MỤC ĐÍCH", "Đưa số của kế toán về đúng cấu trúc chi phí của Tài chính (các dòng trong bảng bên trái sheet Code) để dashboard dùng."],
+    "gap",
+    ["1. DỮ LIỆU ĐẦU VÀO", ""],
+    [led.sheet, "Chi phí chi một lần. Mỗi dòng là một khoản phát sinh: tên kế toán (Mã thống kê / Mã phí), Phát sinh, kỳ kế toán, khu vực, cột DATA (TC/QT)."],
+    ["CCDC", "Công cụ dụng cụ. Số phân bổ theo từng tháng (cột T07.26 đến T06.27), theo Mã phí và Chi nhánh."],
+    ["CPTT", "Chi phí trả trước. Số phân bổ theo từng tháng, theo Mã chi phí và Chi nhánh."],
+    ["TSCĐ", "Tài sản cố định. Khấu hao theo từng tháng; chỉ dùng các cột tháng, bỏ qua cột AN đến AW."],
+    ["Code", "Bảng Tài chính đặt. Bên phải (K:L): tên của kế toán → Code plan. Bên trái: Code → tên trong cấu trúc chi phí, VC/FC."],
+    "gap",
+    ["2. LOGIC MAPPING (3 BƯỚC)", ""],
+    ["Bước 1: tên → code", "Sheet Map code, cột A là tên kế toán. Cột B tra tên đó trong bảng K:L của sheet Code để ra Code TC" + (ex ? ` (ví dụ "${ex.name}" → ${ex.code})` : "") + ". Tên không có trong bảng K:L thì không có code và không được tính."],
+    ["Bước 2: cộng số theo tháng", "Với mỗi tên, Map code cộng số của từng nguồn theo tháng: " + led.sheet + " (cột Phát sinh, lọc khu vực, DATA và kỳ kế toán), CCDC, CPTT, TSCĐ (lọc chi nhánh). Cột \"Số dùng\" là số cuối cùng được đưa vào cấu trúc."],
+    ["Bước 3: gộp theo cấu trúc", "Sheet Cấu trúc CP lấy các dòng theo sheet Code. Mỗi dòng = tổng \"Số dùng\" của chính code đó + tất cả code con (ví dụ 1 = 1.1 + 1.2 + 1.3 + 1.4)."],
+    "gap",
+    ["3. QUY TẮC ĐANG ÁP DỤNG", ""],
+    ["Khu vực", `${opt.khuVuc} (ô C3 sheet Cấu trúc CP). Khớp cột Tên công trình của ${led.sheet} và cột Chi nhánh của CCDC, CPTT, TSCĐ.`],
+    ["Cột DATA", `Chỉ lấy DATA = ${loai} của ${led.sheet} (ô C4).`],
+    ["Mục 7.1 và 7.2", `Chỉ lấy từ CCDC, CPTT, TSCĐ. Các dòng 7.x trong ${led.sheet} bị loại.`],
+    ["Khoản ngoài 7.x", opt.congNgoai7 ? `Số của CCDC, CPTT, TSCĐ cho các code khác 7.x vẫn được cộng thêm vào ${led.sheet} (ô C5 = 1). Nếu nghi trùng số thì đổi C5 = 0.` : "Không cộng số của CCDC, CPTT, TSCĐ cho các code khác 7.x (ô C5 = 0)."],
+    ["Dấu doanh thu", opt.daoDauDoanhThu ? "Đảo dấu (nhân -1) cho các code doanh thu A1 đến A6 (ô C6 = -1)." : "Giữ nguyên dấu cột Phát sinh (ô C6 = 1). Chi phí luôn lấy nguyên dấu."],
+    ["Tháng chưa chốt", `Tháng chưa có dòng nào trong ${led.sheet} (cờ ở dòng 7 sheet Cấu trúc CP = 0) thì số tháng đó không tính, kể cả khi CCDC, CPTT, TSCĐ đã có số phân bổ.`],
+    ["VC/FC", "Lấy theo cột VC/FC của sheet Code; dòng không có thì lấy theo dòng cha. Mục chưa có VC/FC nằm trong \"Chưa phân loại\" (ví dụ 6.2 chưa tách chi tiết)."],
+    "gap",
+    ["4. CÁCH KIỂM TRA ĐÚNG / SAI", ""],
+    ["Kiểm 1: dòng 4 Map code", "Dòng 4 (Chưa map) phải bằng 0 ở mọi tháng. Khác 0 nghĩa là có số nhưng tên kế toán chưa có trong cột A của Map code (tên mới hoặc viết khác)."],
+    ["Kiểm 2: tên chưa có code", "Ở Map code, lọc cột B trống: các tên đó có số nhưng chưa được Tài chính đặt code trong bảng K:L của sheet Code, cần bổ sung bảng."],
+    ["Kiểm 3: đối chiếu một khoản", exRev || ex ? `Chọn một tên, ví dụ "${(exRev ?? ex)!.name}" (code ${(exRev ?? ex)!.code}): số ở cột "Số dùng" của Map code phải bằng số của dòng code ${(exRev ?? ex)!.code} ở Cấu trúc CP (nếu code đó không có code con).` : "Chọn một tên, so cột \"Số dùng\" của Map code với dòng code tương ứng ở Cấu trúc CP."],
+    ["Kiểm 4: cha = tổng con", "Mỗi dòng cha ở Cấu trúc CP phải bằng tổng các dòng con của nó (cộng trực tiếp code cha nếu có)."],
+    ["Kiểm 5: tổng", "TỔNG CHI PHÍ = Biến phí + Định phí + Chưa phân loại (3 dòng cuối sheet Cấu trúc CP)."],
+    ["Xem công thức", "Trên web: bấm ô để xem công thức ở thanh fx, hoặc bật \"Hiện công thức trong ô\". Trong file Excel / Google Sheets: bấm vào ô như bình thường."],
+    "gap",
+    ["5. CẦN BIẾT", ""],
+    ["Thêm tên kế toán mới", "Gõ tên vào ô trống tiếp theo ở cột A của Map code (có sẵn công thức); đồng thời nhờ Tài chính thêm tên đó vào bảng K:L sheet Code để có code."],
+    ["Dòng nhập tay", "Giảm trừ doanh thu, Chi phí HO phân bổ, Thuế TNDN chưa có trong dữ liệu kế toán nên không tự tính."],
+    ["Chưa có kế hoạch", "File kế toán chỉ có số thực hiện; cột kế hoạch (KH) của dashboard để trống."],
+  ];
+  const sh = new Sheet();
+  let r = 1;
+  sh.txt(r, 0, "HƯỚNG DẪN VÀ CHÚ THÍCH LOGIC MAPPING");
+  r += 2;
+  const sec: number[] = [];
+  const body: number[] = [];
+  for (const row of rows) {
+    if (row === "gap") { r++; continue; }
+    sh.txt(r, 0, row[0]);
+    sh.txt(r, 1, row[1]);
+    (row[1] === "" ? sec : body).push(r);
+    r++;
+  }
+  const ws = sh.done([34, 120]);
+  paint(ws, 1, 0, { font: font({ sz: 14, bold: true, color: { rgb: BLUE } }) });
+  for (const x of sec) paintRow(ws, x, 0, 1, { font: font({ bold: true, color: { rgb: "FFFFFF" } }), fill: fillOf(BLUE) });
+  for (const x of body) {
+    paint(ws, x, 0, { font: font({ bold: true, color: { rgb: BLUE } }), fill: fillOf(LBLUE), border: BORDER, alignment: { vertical: "top", wrapText: true } });
+    paint(ws, x, 1, { font: font({ color: { rgb: "1F2937" } }), border: BORDER, alignment: { vertical: "top", wrapText: true } });
+  }
+  return ws;
+}
+
 /** Workbook đủ tất cả sheet của file đã tải lên + 2 sheet công thức (Cấu trúc CP, Map code). */
 export function buildFullWorkbook(res: AcctResult): XLSX.WorkBook {
   const wb = XLSX.read(res.buf, { type: "array" });
@@ -429,9 +499,12 @@ export function buildFullWorkbook(res: AcctResult): XLSX.WorkBook {
   }
   XLSX.utils.book_append_sheet(wb, cs, CS_NAME);
   XLSX.utils.book_append_sheet(wb, mp, MP_NAME);
-  const names = wb.SheetNames.filter((n) => n !== CS_NAME && n !== MP_NAME);
+  if (wb.Sheets[GUIDE_NAME]) { delete wb.Sheets[GUIDE_NAME]; wb.SheetNames = wb.SheetNames.filter((x) => x !== GUIDE_NAME); }
+  XLSX.utils.book_append_sheet(wb, buildGuideSheet(res.model), GUIDE_NAME);
+  const names = wb.SheetNames.filter((n) => n !== CS_NAME && n !== MP_NAME && n !== GUIDE_NAME);
   const at = Math.max(0, names.indexOf(res.model.codeSheet)) + 1;
   names.splice(at, 0, CS_NAME, MP_NAME);
+  names.push(GUIDE_NAME);
   wb.SheetNames = names;
   return wb;
 }

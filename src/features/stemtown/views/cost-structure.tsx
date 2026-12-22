@@ -1,6 +1,8 @@
 import { useAccess, useCan } from "@/features/stemtown/lib/access";
 import { clearAcct, loadAcct, saveAcct } from "@/features/stemtown/lib/acct-store";
-import { ArrowUpToLine, Database, Download, FileSpreadsheet, Gauge, Landmark, Percent, RotateCcw, Trash2, Upload, Wallet } from "lucide-react";
+import { exportFullWorkbook } from "@/features/stemtown/lib/cost-accounting-workbook";
+import * as XLSX from "xlsx";
+import { ArrowUpToLine, Database, Download, FileSpreadsheet, Gauge, Percent, RotateCcw, Trash2, Upload, Wallet } from "lucide-react";
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import {
   Bar,
@@ -317,9 +319,8 @@ export function CostStructurePage() {
   const [data, setData] = useState<CostData>(saved ?? SAMPLE);
   const [imported, setImported] = useState(Boolean(saved));
   const [filters, setFilters] = useState<Filters>(defaultFilters);
-  const [status, setStatus] = useState<{ kind: "ok" | "error"; text: string } | null>(null);
+  const [status, setStatus] = useState<{ kind: "ok" | "error"; text: string; more?: string[] } | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
-  const acctRef = useRef<HTMLInputElement>(null);
   const [acct, setAcct] = useState<{ file: File; opt: AcctOptions; res: AcctResult | null } | null>(null);
   const { eff } = useAccess();
   const [savedAt, setSavedAt] = useState<number | null>(null);
@@ -824,6 +825,16 @@ export function CostStructurePage() {
     });
   }
 
+  /** Một nút Import: file có sheet Code + Data chi phí tổng thì map theo kế toán, ngược lại là template cấu trúc chi phí. */
+  async function onPick(file: File) {
+    try {
+      const names = XLSX.read(await file.arrayBuffer(), { type: "array", bookSheets: true }).SheetNames.map((n) => n.normalize("NFC").trim().toLowerCase());
+      if (names.includes("code") && names.includes("data chi phí tổng")) return void runAcct(file, acct?.opt ?? ACCT_DEFAULTS);
+    } catch {
+      /* để handleFile báo lỗi */
+    }
+    await handleFile(file);
+  }
   async function handleFile(file: File) {
     try {
       const res = await parseCostFile(file);
@@ -861,7 +872,8 @@ export function CostStructurePage() {
       setThang("");
       setStatus({
         kind: "ok",
-        text: `${opts?.restored ? "Đã mở lại file kế toán lưu từ lần trước: " : "Đã map "}"${file.name}": ${res.months} tháng có Data chi phí tổng, ${res.leaves} khoản mục theo sheet Code.${res.warnings.length ? ` Lưu ý: ${res.warnings.join(" ")}` : ""}`,
+        text: `${opts?.restored ? "Đã mở lại file kế toán lần trước" : "Đã map file kế toán"}: ${res.months} tháng có Data chi phí tổng, ${res.leaves} khoản mục theo sheet Code.`,
+        more: res.warnings,
       });
     } catch (err) {
       setAcct((a) => (a ? { ...a, res: null } : a));
@@ -951,18 +963,7 @@ export function CostStructurePage() {
           className="hidden"
           onChange={(e) => {
             const f = e.target.files?.[0];
-            if (f) void handleFile(f);
-            e.target.value = "";
-          }}
-        />
-        <input
-          ref={acctRef}
-          type="file"
-          accept=".xlsx,.xls"
-          className="hidden"
-          onChange={(e) => {
-            const f = e.target.files?.[0];
-            if (f) void runAcct(f, acct?.opt ?? ACCT_DEFAULTS);
+            if (f) void onPick(f);
             e.target.value = "";
           }}
         />
@@ -976,13 +977,8 @@ export function CostStructurePage() {
             <Upload className="size-4" /> Import Excel
           </Button>
         )}
-        {canImp && (
-          <Button size="sm" onClick={() => acctRef.current?.click()}>
-            <Landmark className="size-4" /> Import file kế toán
-          </Button>
-        )}
         {canDl && (
-          <Button variant="outline" size="sm" onClick={exportExcel}>
+          <Button variant="outline" size="sm" onClick={() => (acct?.res ? exportFullWorkbook(acct.res) : exportExcel())}>
             <Download className="size-4" /> Xuất Excel
           </Button>
         )}
@@ -1004,14 +1000,14 @@ export function CostStructurePage() {
       />
 
       {acct && (
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 rounded-md border bg-muted/30 px-3 py-2 text-xs">
-          <span className="font-semibold">Tùy chọn map file kế toán</span>
-          <span className="flex items-center gap-2 rounded border bg-background px-2 py-0.5 text-muted-foreground">
+        <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-xs text-muted-foreground">
+          <span className="flex items-center gap-1.5">
             <FileSpreadsheet className="size-3.5" />
-            {savedAt ? `Đã lưu "${acct.file.name}" · ${new Date(savedAt).toLocaleString("vi-VN")}` : "Chưa lưu được trên trình duyệt này"}
+            <span className="max-w-[320px] truncate text-foreground" title={acct.file.name}>{acct.file.name}</span>
+            {savedAt && <span>· lưu {new Date(savedAt).toLocaleString("vi-VN", { hour: "2-digit", minute: "2-digit", day: "2-digit", month: "2-digit" })}</span>}
             {savedAt && canImp && !askDel && (
               <button type="button" className="flex items-center gap-1 text-[#E36511] hover:underline" onClick={() => setAskDel(true)}>
-                <Trash2 className="size-3.5" /> Xóa dữ liệu đã lưu
+                <Trash2 className="size-3.5" /> Xóa
               </button>
             )}
             {askDel && (
@@ -1025,16 +1021,16 @@ export function CostStructurePage() {
           <label className="flex items-center gap-1.5">
             Khu vực
             <input
-              className="h-7 w-20 rounded border bg-background px-1.5"
+              className="h-7 w-16 rounded border border-input bg-background px-1.5 text-foreground"
               defaultValue={acct.opt.khuVuc}
               onBlur={(e) => e.target.value.trim() !== acct.opt.khuVuc && setAcctOpt({ khuVuc: e.target.value.trim() })}
               onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
             />
           </label>
-          <label className="flex items-center gap-1.5">
-            Cột DATA của Data chi phí tổng
+          <label className="flex items-center gap-1.5" title="Cột DATA của sheet Data chi phí tổng">
+            DATA
             <select
-              className="h-7 rounded border bg-background px-1"
+              className="h-7 rounded border border-input bg-background px-1 text-foreground"
               value={acct.opt.loaiData}
               onChange={(e) => setAcctOpt({ loaiData: e.target.value as AcctOptions["loaiData"] })}
             >
@@ -1043,11 +1039,11 @@ export function CostStructurePage() {
               <option value="ALL">Tất cả</option>
             </select>
           </label>
-          <label className="flex items-center gap-1.5">
+          <label className="flex items-center gap-1.5" title="Cộng khoản không phải 7.x từ CCDC / CPTT / TSCĐ">
             <input type="checkbox" checked={acct.opt.congNgoai7} onChange={(e) => setAcctOpt({ congNgoai7: e.target.checked })} />
-            Cộng khoản ngoài 7.x từ CCDC / CPTT / TSCĐ
+            Cộng khoản ngoài 7.x
           </label>
-          <label className="flex items-center gap-1.5">
+          <label className="flex items-center gap-1.5" title="Dùng khi Phát sinh ghi doanh thu là số âm">
             <input type="checkbox" checked={acct.opt.daoDauDoanhThu} onChange={(e) => setAcctOpt({ daoDauDoanhThu: e.target.checked })} />
             Đảo dấu doanh thu
           </label>
@@ -1069,7 +1065,15 @@ export function CostStructurePage() {
       )}
 
       {status && (
-        <p className={cn("text-xs", status.kind === "ok" ? "text-muted-foreground" : "text-destructive")}>{status.text}</p>
+        <div className={cn("text-xs", status.kind === "ok" ? "text-muted-foreground" : "text-destructive")}>
+          {status.text}
+          {status.more && status.more.length > 0 && (
+            <details className="mt-0.5 inline-block align-top">
+              <summary className="ml-1 inline cursor-pointer text-[var(--brand-accent)]">Lưu ý ({status.more.length})</summary>
+              <ul className="mt-1 list-disc pl-4">{status.more.map((w, i) => <li key={i}>{w}</li>)}</ul>
+            </details>
+          )}
+        </div>
       )}
 
       {/* KPI */}

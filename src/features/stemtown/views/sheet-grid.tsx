@@ -7,7 +7,7 @@ import { cn } from "@/lib/utils";
 const vn = new Intl.NumberFormat("vi-VN", { maximumFractionDigits: 2 });
 const PAGE = 100;
 
-type Sty = { font?: { bold?: boolean; italic?: boolean; sz?: number; color?: { rgb?: string } }; fill?: { fgColor?: { rgb?: string } }; alignment?: { horizontal?: string; indent?: number } };
+type Sty = { font?: { bold?: boolean; italic?: boolean; sz?: number; color?: { rgb?: string } }; fill?: { fgColor?: { rgb?: string } }; alignment?: { horizontal?: string; indent?: number; wrapText?: boolean } };
 /** Style của ô (cùng bộ style ghi ra file xlsx) → CSS, để xem trên web giống file xuất. */
 function cssOf(c: XLSX.CellObject | undefined): CSSProperties {
   const st = (c as unknown as { s?: Sty } | undefined)?.s;
@@ -20,6 +20,7 @@ function cssOf(c: XLSX.CellObject | undefined): CSSProperties {
   if (st.fill?.fgColor?.rgb) o.backgroundColor = "#" + st.fill.fgColor.rgb;
   if (st.alignment?.horizontal) o.textAlign = st.alignment.horizontal as CSSProperties["textAlign"];
   if (st.alignment?.indent) o.paddingLeft = 6 + st.alignment.indent * 14;
+  if (st.alignment?.wrapText) Object.assign(o, { whiteSpace: "normal", maxWidth: 760, verticalAlign: "top" });
   return o;
 }
 

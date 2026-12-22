@@ -1,11 +1,10 @@
-import { Download } from "lucide-react";
 import { useMemo, useState } from "react";
 
 import { DataTableView } from "@/features/stemtown/components/data-table-view";
 import type { Column } from "@/features/stemtown/components/fact-table";
 import type { AcctResult, AcctSheetView } from "@/features/stemtown/lib/cost-accounting-import";
 import type { CostRow } from "@/features/stemtown/lib/cost-data";
-import { buildFullWorkbook, CS_NAME, exportFullWorkbook, MP_NAME } from "@/features/stemtown/lib/cost-accounting-workbook";
+import { buildFullWorkbook, CS_NAME, GUIDE_NAME, MP_NAME } from "@/features/stemtown/lib/cost-accounting-workbook";
 import { SheetGrid } from "@/features/stemtown/views/sheet-grid";
 import { CostFormTable } from "@/features/stemtown/views/cost-form-table";
 import { cn } from "@/lib/utils";
@@ -35,6 +34,7 @@ export function AccountingTables({ res, rows }: { res: AcctResult; rows: CostRow
     { key: "g:" + res.model.codeSheet, title: "Code" },
     ...res.views.filter((v) => v.key !== "map").map((v) => ({ key: v.key, title: v.title })),
     { key: "form", title: "Dạng form (KH / TH)" },
+    { key: "g:" + GUIDE_NAME, title: GUIDE_NAME },
   ];
   const [tab, setTab] = useState("g:" + CS_NAME);
   const view = res.views.find((v) => v.key === tab);
@@ -42,15 +42,6 @@ export function AccountingTables({ res, rows }: { res: AcctResult; rows: CostRow
   void grids;
   return (
     <div className="space-y-3">
-      <div className="flex justify-end">
-        <button
-          type="button"
-          onClick={() => exportFullWorkbook(res)}
-          className="flex items-center gap-1.5 rounded-lg border border-[#E36511] bg-[#E36511] px-3 py-1.5 text-sm font-medium text-white hover:opacity-90"
-        >
-          <Download className="size-4" /> Xuất Excel (đủ sheet, có công thức)
-        </button>
-      </div>
       <div className="flex flex-wrap items-end gap-x-2 gap-y-2 border-b border-border pb-3">
         <div className="flex min-w-0 flex-1 flex-wrap items-end gap-x-1" role="tablist">
           {tabs.map((t) => (
@@ -71,7 +62,9 @@ export function AccountingTables({ res, rows }: { res: AcctResult; rows: CostRow
         </div>
       </div>
       <p className="text-xs text-muted-foreground">
-        {gname === CS_NAME
+        {gname === GUIDE_NAME
+          ? "Giải thích logic mapping và cách kiểm tra số."
+          : gname === CS_NAME
           ? "Sheet output: công thức cộng theo code từ Map code, cha = trực tiếp + các con. Bấm ô để xem công thức ở thanh fx hoặc bật “Hiện công thức trong ô”."
           : gname === MP_NAME
             ? "Tên kế toán → code (tra bảng K:L sheet Code) và SUMIFS theo tháng từ 4 sheet dữ liệu. Dòng 4 phải bằng 0."
