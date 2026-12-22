@@ -102,6 +102,11 @@ function sheetView(key: string, title: string, note: string, g: Grid, hdrRow: nu
     headers.push(label);
     kind.push(isSerial || AMOUNT_HDR.test(label) ? "amt" : DATE_HDR.test(label) ? "date" : "txt");
   });
+  const dates = (g as unknown as { dates?: Set<string> }).dates;
+  // cột có ô định dạng ngày trong file gốc thì coi là cột ngày (trừ cột tiền / tiêu đề tháng)
+  cols.forEach((c, k) => {
+    if (kind[k] === "txt" && dates && g.some((_, r) => r > hdrRow && dates.has(`${r},${c}`))) kind[k] = "date";
+  });
   headers.push(...extraHead); // cột thêm của dashboard đặt SAU các cột gốc để giữ nguyên thứ tự như Google Sheets
   const right = [...kind.map((k) => k === "amt"), ...extraHead.map(() => false)];
   const rows: string[][] = [];
@@ -113,7 +118,7 @@ function sheetView(key: string, title: string, note: string, g: Grid, hdrRow: nu
         const v = row[c];
         if (v === null || v === undefined || v === "") return "";
         if (typeof v === "number") {
-          if (kind[k] === "date" && v > 30000 && v < 80000) return serialDate(v);
+          if ((kind[k] === "date" || dates?.has(`${r},${c}`)) && v > 20000 && v < 80000) return serialDate(v);
           return kind[k] === "amt" ? fmtN(v) : String(Math.round(v * 100) / 100);
         }
         return String(v).replace(/\s+/g, " ").trim();
@@ -132,7 +137,19 @@ const gridOf = (wb: XLSX.WorkBook, want: string): Grid | null => {
   const g = XLSX.utils.sheet_to_json<unknown[]>(ws, { header: 1, raw: true, defval: null, range: 0 });
   // sheet bắt đầu ở cột B trở đi: đệm để chỉ số cột trùng chữ cột Excel (A = 0)
   const c0 = ws["!ref"] ? XLSX.utils.decode_range(ws["!ref"]).s.c : 0;
-  return c0 > 0 ? g.map((r) => [...Array.from({ length: c0 }, () => null), ...(r ?? [])]) : g;
+  const grid: Grid = c0 > 0 ? g.map((r) => [...Array.from({ length: c0 }, () => null), ...(r ?? [])]) : g;
+  // ô có định dạng ngày trong file gốc (để hiển thị dd/mm/yyyy thay vì số)
+  const dates = new Set<string>();
+  for (const k of Object.keys(ws)) {
+    if (k[0] === "!") continue;
+    const c = ws[k] as XLSX.CellObject;
+    if (c.t === "n" && c.z && XLSX.SSF.is_date(String(c.z))) {
+      const a = XLSX.utils.decode_cell(k);
+      dates.add(`${a.r},${a.c}`);
+    }
+  }
+  (grid as unknown as { dates: Set<string> }).dates = dates;
+  return grid;
 };
 /** Dòng tiêu đề: dòng đầu (trong 12 dòng đầu) chứa đủ các nhãn. Trả về chỉ số cột theo từng nhãn. */
 function findHeader(g: Grid, labels: string[]): { row: number; col: number[] } | null {
@@ -167,7 +184,7 @@ export type AcctModel = {
 
 export async function parseAccountingFile(file: File, opt: AcctOptions, prevRev: RevRow[] = []): Promise<AcctResult> {
   const buf = await file.arrayBuffer();
-  const wb = XLSX.read(buf, { type: "array" });
+  const wb = XLSX.read(buf, { type: "array", cellNF: true });
   const warnings: string[] = [];
 
   /* ---------- Sheet Code ---------- */

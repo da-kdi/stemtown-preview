@@ -492,7 +492,7 @@ export function buildGuideSheet(M: AcctModel): XLSX.WorkSheet {
 
 /** Workbook đủ tất cả sheet của file đã tải lên + 2 sheet công thức (Cấu trúc CP, Map code). */
 export function buildFullWorkbook(res: AcctResult): XLSX.WorkBook {
-  const wb = XLSX.read(res.buf, { type: "array" });
+  const wb = XLSX.read(res.buf, { type: "array", cellNF: true });
   const { cs, mp } = buildOutputSheets(res.model, wb.Sheets[res.model.codeSheet]);
   for (const n of [CS_NAME, MP_NAME]) {
     if (wb.Sheets[n]) { delete wb.Sheets[n]; wb.SheetNames = wb.SheetNames.filter((x) => x !== n); }
