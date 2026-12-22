@@ -7,18 +7,18 @@ import { FY_MONTHS, num, type CostData, type CostRow, type PhanLoai, type RevRow
 /* + Data chi phí tổng + CCDC + CPTT + TSCĐ  →  cấu trúc chi phí theo   */
 /* sheet Code (nhóm 1…9). Chỉ có số THỰC HIỆN; chưa có kế hoạch.          */
 /* Quy tắc (chị chốt 17/12/2026):                                        */
-/*  - 7.1 / 7.2 chỉ lấy từ CCDC, CPTT, TSCĐ; dòng 7.x ở sổ cái bị loại.   */
+/*  - 7.1 / 7.2 chỉ lấy từ CCDC, CPTT, TSCĐ; dòng 7.x ở Data chi phí tổng bị loại.   */
 /*  - TSCĐ chỉ dùng cột tháng (tiêu đề là ngày), bỏ các cột TK/Note.      */
 /* ================================================================== */
 
 export type AcctOptions = {
-  /** Khớp cột "Tên công trình" (sổ cái) và "Chi nhánh" (CCDC, CPTT, TSCĐ). */
+  /** Khớp cột "Tên công trình" (Data chi phí tổng) và "Chi nhánh" (CCDC, CPTT, TSCĐ). */
   khuVuc: string;
-  /** Cột DATA của sổ cái: TC, QT hoặc ALL. */
+  /** Cột DATA của Data chi phí tổng: TC, QT hoặc ALL. */
   loaiData: "TC" | "QT" | "ALL";
-  /** Cộng khoản không phải 7.x từ CCDC/CPTT/TSCĐ (có thể trùng sổ cái). */
+  /** Cộng khoản không phải 7.x từ CCDC/CPTT/TSCĐ (có thể trùng Data chi phí tổng). */
   congNgoai7: boolean;
-  /** Đảo dấu doanh thu trong sổ cái (khi Phát sinh ghi doanh thu là số âm). */
+  /** Đảo dấu doanh thu trong Data chi phí tổng (khi Phát sinh ghi doanh thu là số âm). */
   daoDauDoanhThu: boolean;
 };
 export const ACCT_DEFAULTS: AcctOptions = { khuVuc: "TTTN", loaiData: "TC", congNgoai7: true, daoDauDoanhThu: false };
@@ -234,7 +234,7 @@ export async function parseAccountingFile(file: File, opt: AcctOptions, prevRev:
   const nodeLabel = (c: string) => (nodes.has(c) ? `${c} ${nodes.get(c)!.name}` : revNames.has(c) ? `${c} ${revNames.get(c)}` : c);
   const ruleText = (nm: string, code?: string) =>
     !nm ? "(tên trống, không map được)" : code ? `CODE PLAN["${nm}"] → ${nodeLabel(code)}` : `CODE PLAN["${nm}"] → không có trong bảng`;
-  const cnt = new Map<string, number[]>(); // tên chuẩn hóa → số dòng [sổ cái, CCDC, CPTT, TSCĐ]
+  const cnt = new Map<string, number[]>(); // tên chuẩn hóa → số dòng [Data chi phí tổng, CCDC, CPTT, TSCĐ]
   const bump = (nm: string, k: number) => {
     if (!nm) return;
     const a = cnt.get(nk(nm)) ?? [0, 0, 0, 0];
@@ -244,7 +244,7 @@ export async function parseAccountingFile(file: File, opt: AcctOptions, prevRev:
   const seenNames = new Map<string, string>(); // tên chuẩn hóa → tên gốc
   const views: AcctSheetView[] = [];
 
-  // Sổ cái
+  // Data chi phí tổng
   const gl = gridOf(wb, "Data chi phí tổng");
   if (!gl) throw new Error('File không có sheet "Data chi phí tổng".');
   const hl = findHeader(gl, ["Mã thống kê/doanh thu", "Phát sinh", "Kỳ kế toán"]);
@@ -273,7 +273,7 @@ export async function parseAccountingFile(file: File, opt: AcctOptions, prevRev:
       const amt = num(row[cAmt]) ?? 0;
       if (!code) {
         status = "Chưa map code";
-        if (amt) unmapped.push({ nguon: "Sổ cái", ten: nm || "(trống)", so_tien: amt, dong: r + 1 });
+        if (amt) unmapped.push({ nguon: "Data chi phí tổng", ten: nm || "(trống)", so_tien: amt, dong: r + 1 });
       } else if (code.startsWith("7.")) {
         status = "Loại (7.x chỉ lấy từ CCDC, CPTT, TSCĐ)";
         loai7 += amt;
@@ -284,7 +284,7 @@ export async function parseAccountingFile(file: File, opt: AcctOptions, prevRev:
     }
     ledInfo.set(r, [code ?? "", status, ruleText(nm, code)]);
   }
-  if (!ledgerRows) throw new Error(`Sổ cái không có dòng nào của khu vực "${opt.khuVuc}" (DATA = ${opt.loaiData === "ALL" ? "tất cả" : opt.loaiData}) trong T07.26–T06.27.`);
+  if (!ledgerRows) throw new Error(`Data chi phí tổng không có dòng nào của khu vực "${opt.khuVuc}" (DATA = ${opt.loaiData === "ALL" ? "tất cả" : opt.loaiData}) trong T07.26–T06.27.`);
   views.push(
     sheetView("led", "Data chi phí tổng", "Nguyên sheet kế toán + Code TC, Tính vào, Công thức mapping (tra bảng CODE PLAN theo cột Mã thống kê/doanh thu).", gl, hl.row, ["Dòng", "Code TC", "Tính vào", "Công thức mapping"], (r) => [String(r + 1), ...(ledInfo.get(r) ?? ["", "", ""])]),
   );
@@ -323,7 +323,7 @@ export async function parseAccountingFile(file: File, opt: AcctOptions, prevRev:
         const v = num(row[c]);
         if (!v) continue;
         if (!code) { unmapped.push({ nguon: sheet, ten: nm, so_tien: v, dong: r + 1 }); continue; }
-        if (!hasLedger[m]) { noLedgerMonth++; continue; } // tháng chưa có sổ cái = chưa chốt
+        if (!hasLedger[m]) { noLedgerMonth++; continue; } // tháng chưa có Data chi phí tổng = chưa chốt
         if (code.startsWith("7.") || opt.congNgoai7) add(code, m, v);
       }
     }
@@ -383,11 +383,11 @@ export async function parseAccountingFile(file: File, opt: AcctOptions, prevRev:
   const monthsArr = (f: (m: number) => number): (number | null)[] => Array.from({ length: 12 }, (_, m) => (hasLedger[m] ? f(m) : null));
   const totalOf = (code: string, m: number): number => direct(code, m) + (nodes.get(code)?.kids ?? []).reduce((s, k) => s + totalOf(k, m), 0);
   const lines: AcctLine[] = [];
-  const src = (code: string) => (code.startsWith("7.") ? "chỉ CCDC + CPTT + TSCĐ" : "sổ cái + CCDC/CPTT/TSCĐ");
+  const src = (code: string) => (code.startsWith("7.") ? "chỉ CCDC + CPTT + TSCĐ" : "Data chi phí tổng + CCDC/CPTT/TSCĐ");
   const revList = [...revNames.entries()];
   for (const [c, n] of revList) {
     const nm = namesOf(c);
-    lines.push({ code: c, ten: n, level: 1, cls: "", vals: monthsArr((m) => direct(c, m)), formula: nm.length ? `= Σ ${nm.join(" + ")} (sổ cái)` : "= (chưa có tên kế toán nào map về code này)" });
+    lines.push({ code: c, ten: n, level: 1, cls: "", vals: monthsArr((m) => direct(c, m)), formula: nm.length ? `= Σ ${nm.join(" + ")} (Data chi phí tổng)` : "= (chưa có tên kế toán nào map về code này)" });
   }
   lines.push({ code: "", ten: "TỔNG DOANH THU", level: 0, cls: "", vals: monthsArr((m) => revCodes.reduce((t, c) => t + direct(c, m), 0)), formula: `= ${revCodes.join(" + ")}` });
   for (const c of order) {
@@ -409,7 +409,7 @@ export async function parseAccountingFile(file: File, opt: AcctOptions, prevRev:
     const c = name2code.get(key);
     const k = cnt.get(key) ?? [0, 0, 0, 0];
     const label = c ? nodeLabel(c) : "";
-    mapRows.push([nm, c ?? "", label.slice((c ?? "").length).trim(), c ? (nodes.has(c) ? (effCls(c) ?? "") : "") : "", c ? (c.startsWith("7.") ? "Chỉ CCDC, CPTT, TSCĐ" : "Sổ cái + CCDC/CPTT/TSCĐ") : "Chưa có trong bảng CODE PLAN", ...k.map(String)]);
+    mapRows.push([nm, c ?? "", label.slice((c ?? "").length).trim(), c ? (nodes.has(c) ? (effCls(c) ?? "") : "") : "", c ? (c.startsWith("7.") ? "Chỉ CCDC, CPTT, TSCĐ" : "Data chi phí tổng + CCDC/CPTT/TSCĐ") : "Chưa có trong bảng CODE PLAN", ...k.map(String)]);
     done.add(key);
   };
   for (let r = planR + 1; r < gc.length; r++) {
@@ -421,7 +421,7 @@ export async function parseAccountingFile(file: File, opt: AcctOptions, prevRev:
   views.push({
     key: "map", title: "Mapping tên kế toán → code",
     note: "Bảng CODE PLAN do Tài chính đặt (sheet Code, cột K:L) và số dòng dữ liệu đang dùng từng tên. Dòng 'Chưa có trong bảng' là tên kế toán có trong dữ liệu nhưng chưa có code.",
-    headers: ["Tên kế toán (Mã thống kê / Mã phí)", "Code TC", "Tên theo Tài chính", "VC/FC", "Nguồn được tính", "Dòng sổ cái", "Dòng CCDC", "Dòng CPTT", "Dòng TSCĐ"],
+    headers: ["Tên kế toán (Mã thống kê / Mã phí)", "Code TC", "Tên theo Tài chính", "VC/FC", "Nguồn được tính", "Dòng Data chi phí tổng", "Dòng CCDC", "Dòng CPTT", "Dòng TSCĐ"],
     right: [false, false, false, false, false, true, true, true, true], rows: mapRows,
   });
 
@@ -431,8 +431,8 @@ export async function parseAccountingFile(file: File, opt: AcctOptions, prevRev:
     const top = [...byName.entries()].sort((a, b) => Math.abs(b[1]) - Math.abs(a[1])).slice(0, 4).map(([k]) => `"${k}"`);
     warnings.push(`${byName.size} tên chưa có trong bảng CODE PLAN (có số nhưng không tính): ${top.join(", ")}${byName.size > 4 ? "…" : ""}.`);
   }
-  if (loai7) warnings.push("Đã loại các dòng 7.x trong sổ cái (7.1 và 7.2 chỉ lấy từ CCDC, CPTT, TSCĐ).");
-  if (noLedgerMonth) warnings.push(`${noLedgerMonth} ô phân bổ thuộc tháng chưa có sổ cái nên chưa tính.`);
+  if (loai7) warnings.push("Đã loại các dòng 7.x trong Data chi phí tổng (7.1 và 7.2 chỉ lấy từ CCDC, CPTT, TSCĐ).");
+  if (noLedgerMonth) warnings.push(`${noLedgerMonth} ô phân bổ thuộc tháng chưa có Data chi phí tổng nên chưa tính.`);
   warnings.push("File này chưa có kế hoạch: cột Kế hoạch để trống.");
   const kNames: { name: string; code: string }[] = [];
   const kSeen = new Set<string>();

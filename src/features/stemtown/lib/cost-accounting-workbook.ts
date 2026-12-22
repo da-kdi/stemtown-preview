@@ -5,7 +5,7 @@ import type { AcctModel, AcctResult } from "./cost-accounting-import";
 /* ================================================================== */
 /* Dựng 2 sheet CÓ CÔNG THỨC từ file kế toán đã đọc:                     */
 /*  - "Map code": mỗi tên kế toán → code (tra bảng K:L sheet Code) và     */
-/*    số theo tháng của sổ cái, CCDC, CPTT, TSCĐ (SUMIFS).               */
+/*    số theo tháng của Data chi phí tổng, CCDC, CPTT, TSCĐ (SUMIFS).               */
 /*  - "Cấu trúc CP": các dòng theo sheet Code, cộng theo code từ Map code. */
 /* Mỗi ô ghi cả công thức (f) lẫn giá trị đã tính (v) để xem ngay như      */
 /* Google Sheets và mở bằng Excel vẫn đúng.                               */
@@ -162,7 +162,7 @@ export function buildOutputSheets(M: AcctModel, codeWs?: XLSX.WorkSheet): { cs: 
   mp.txt(5, 0, "Tên kế toán (Mã thống kê / Mã phí)");
   mp.txt(5, 1, "Code TC");
   mp.txt(5, 2, "VC/FC");
-  const titles: [number, string][] = [[blk.led, "SỔ CÁI – " + led.sheet + " (cột Phát sinh)"], [blk.ccdc, "CCDC – phân bổ tháng"], [blk.cptt, "CPTT – phân bổ tháng"], [blk.tscd, "TSCĐ – khấu hao tháng"], [blk.use, "SỐ DÙNG CHO CẤU TRÚC (7.x chỉ lấy từ CCDC + CPTT + TSCĐ)"]];
+  const titles: [number, string][] = [[blk.led, led.sheet + " (chi phí chi một lần) – cột Phát sinh"], [blk.ccdc, "CCDC (Công cụ dụng cụ) – phân bổ tháng"], [blk.cptt, "CPTT (Chi phí trả trước) – phân bổ tháng"], [blk.tscd, "TSCĐ (Tài sản cố định) – khấu hao tháng"], [blk.use, "SỐ DÙNG CHO CẤU TRÚC (7.x chỉ lấy từ CCDC + CPTT + TSCĐ)"]];
   for (const [c0, t] of titles) {
     mp.txt(3, c0, t);
     for (let m = 0; m < 12; m++) mp.n(5, c0 + m, serial(m), `${CS}${L(3 + m)}$8`, MON);
@@ -261,9 +261,9 @@ export function buildOutputSheets(M: AcctModel, codeWs?: XLSX.WorkSheet): { cs: 
   cs.txt(1, 0, "CẤU TRÚC CHI PHÍ " + opt.khuVuc + " – NIÊN KHÓA 2026-2027 (số thực hiện tính từ dữ liệu kế toán)");
   const params: [number, string, string | number, string][] = [
     [3, "Khu vực (khớp cột Tên công trình / Chi nhánh)", opt.khuVuc, "Đổi nếu chạy cho khu vực khác"],
-    [4, "Loại dữ liệu sổ cái (cột DATA: TC, QT, hoặc * là lấy tất cả)", LOAI, "Mặc định chỉ lấy TC"],
-    [5, "Cộng khoản ngoài 7.x từ CCDC / CPTT / TSCĐ (1 = có, 0 = không)", TOG, "7.1 và 7.2 luôn chỉ lấy từ 3 sheet này; sổ cái bị loại 7.x"],
-    [6, "Dấu doanh thu sổ cái (1 = Phát sinh đã dương, -1 = đảo dấu)", SGN, "Chi phí lấy nguyên dấu cột Phát sinh"],
+    [4, "Loại dữ liệu Data chi phí tổng (cột DATA: TC, QT, hoặc * là lấy tất cả)", LOAI, "Mặc định chỉ lấy TC"],
+    [5, "Cộng khoản ngoài 7.x từ CCDC / CPTT / TSCĐ (1 = có, 0 = không)", TOG, "7.1 và 7.2 luôn chỉ lấy từ 3 sheet này; Data chi phí tổng bị loại 7.x"],
+    [6, "Dấu doanh thu Data chi phí tổng (1 = Phát sinh đã dương, -1 = đảo dấu)", SGN, "Chi phí lấy nguyên dấu cột Phát sinh"],
   ];
   for (const [r, lab, val, note] of params) {
     cs.txt(r, 1, lab);
@@ -272,7 +272,7 @@ export function buildOutputSheets(M: AcctModel, codeWs?: XLSX.WorkSheet): { cs: 
     cs.txt(r, 3, note);
   }
   cs.txt(2, 0, "Cột Code, Tên, VC/FC dùng công thức mảng ở dòng " + CS_FIRST + "; cột số là công thức từng dòng (SUMPRODUCT). Dòng khớp từng dòng bảng trái sheet Code.");
-  cs.txt(7, 1, "Tháng có sổ cái (1 = đã chốt, 0 = chưa có dòng nào)");
+  cs.txt(7, 1, "Tháng có Data chi phí tổng (1 = đã chốt, 0 = chưa có dòng nào)");
   cs.txt(8, 0, "Code");
   cs.txt(8, 1, "Tên khoản mục");
   cs.txt(8, 2, "VC/FC");

@@ -18,6 +18,13 @@ function SheetTable({ v }: { v: AcctSheetView }) {
   return <DataTableView columns={columns} rows={v.rows} fileName={v.key} pageSize={50} showFilterRow={false} />;
 }
 
+const MEANING: Record<string, string> = {
+  led: "Data chi phí tổng: chi phí chi một lần.",
+  ccdc: "CCDC: Công cụ dụng cụ.",
+  cptt: "CPTT: Chi phí trả trước.",
+  tscd: "TSCĐ: Tài sản cố định.",
+};
+
 /** "Dạng bảng" khi đã import file kế toán: các sheet của template + sheet output có công thức, xuất 1 file xlsx đủ sheet. */
 export function AccountingTables({ res, rows }: { res: AcctResult; rows: CostRow[] }) {
   const wb = useMemo(() => buildFullWorkbook(res), [res]);
@@ -72,7 +79,7 @@ export function AccountingTables({ res, rows }: { res: AcctResult; rows: CostRow
               ? "Sheet Code của template (định nghĩa code và cấu trúc của Tài chính)."
               : tab === "form"
                 ? "Dạng form gốc: KH để trống vì file kế toán chưa có kế hoạch."
-                : (view?.note ?? "") + " Các cột Code TC / Tính vào / Công thức mapping chỉ để xem trên web, không có trong file xuất."}
+                : (MEANING[view?.key ?? ""] ? MEANING[view!.key] + " " : "") + (view?.note ?? "") + " Các cột Code TC / Tính vào / Công thức mapping chỉ để xem trên web, không có trong file xuất."}
       </p>
       {gname && wb.Sheets[gname] && <SheetGrid key={gname} ws={wb.Sheets[gname]!} name={gname} defaultFormulas={gname !== res.model.codeSheet} />}
       {tab === "form" && <CostFormTable rows={rows} />}

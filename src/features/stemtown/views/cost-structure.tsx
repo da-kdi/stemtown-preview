@@ -861,7 +861,7 @@ export function CostStructurePage() {
       setThang("");
       setStatus({
         kind: "ok",
-        text: `${opts?.restored ? "Đã mở lại file kế toán lưu từ lần trước: " : "Đã map "}"${file.name}": ${res.months} tháng có sổ cái, ${res.leaves} khoản mục theo sheet Code.${res.warnings.length ? ` Lưu ý: ${res.warnings.join(" ")}` : ""}`,
+        text: `${opts?.restored ? "Đã mở lại file kế toán lưu từ lần trước: " : "Đã map "}"${file.name}": ${res.months} tháng có Data chi phí tổng, ${res.leaves} khoản mục theo sheet Code.${res.warnings.length ? ` Lưu ý: ${res.warnings.join(" ")}` : ""}`,
       });
     } catch (err) {
       setAcct((a) => (a ? { ...a, res: null } : a));
@@ -1032,7 +1032,7 @@ export function CostStructurePage() {
             />
           </label>
           <label className="flex items-center gap-1.5">
-            DATA sổ cái
+            Cột DATA của Data chi phí tổng
             <select
               className="h-7 rounded border bg-background px-1"
               value={acct.opt.loaiData}
