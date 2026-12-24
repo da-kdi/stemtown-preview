@@ -79,7 +79,7 @@ export function KpiCard({
 
   if (subSide && !unavailable) {
     return (
-      <div className="flex flex-col rounded-xl border border-border bg-card p-4 shadow-xs">
+      <div className="flex min-w-0 flex-col rounded-xl border border-border bg-card p-4 shadow-xs">
         <div className="flex items-start justify-between gap-2">
           <p className="text-sm font-medium text-muted-foreground">{label}</p>
           {icon && <span className="rounded-md bg-secondary p-1.5 text-secondary-foreground">{icon}</span>}
@@ -129,7 +129,7 @@ export function KpiCard({
   }
 
   return (
-    <div className="flex flex-col rounded-xl border border-border bg-card p-4 shadow-xs">
+    <div className="flex min-w-0 flex-col rounded-xl border border-border bg-card p-4 shadow-xs">
       <div className="flex items-start justify-between gap-2">
         <p className="text-sm font-medium text-muted-foreground">{label}</p>
         {icon && <span className="rounded-md bg-secondary p-1.5 text-secondary-foreground">{icon}</span>}

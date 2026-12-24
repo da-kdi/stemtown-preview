@@ -1142,7 +1142,7 @@ function TourSchedule({
 
   return (
     <div className="space-y-2.5">
-      <section className="rounded-xl border border-border bg-card p-4 shadow-xs">
+      <section className="min-w-0 rounded-xl border border-border bg-card p-4 shadow-xs">
         {/* ---------------- Thanh công cụ kiểu Google Calendar ---------------- */}
         <div className="mb-3 flex flex-wrap items-center gap-2">
           <button type="button" className="rounded-full border border-border px-4 py-1.5 text-sm font-medium hover:bg-secondary" onClick={() => goTo(today)}>

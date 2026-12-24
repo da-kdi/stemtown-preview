@@ -49,7 +49,7 @@ export function SlotFinder({ items, today, onPickDay }: { items: TourItem[]; tod
   const fit = applied.mode === "fit" || applied.mode === "empty";
 
   return (
-    <section className="rounded-xl border border-border bg-card p-4 shadow-xs">
+    <section className="min-w-0 rounded-xl border border-border bg-card p-4 shadow-xs">
       <h2 className="text-sm font-semibold">Tìm khung giờ nhận đoàn mới</h2>
       <form
         className="mt-3 flex flex-wrap items-end gap-3"

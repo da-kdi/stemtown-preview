@@ -29,7 +29,7 @@ export function Panel({
   children: ReactNode;
 }) {
   return (
-    <section className={cn("rounded-xl border border-border bg-card p-4 shadow-xs", className)}>
+    <section className={cn("min-w-0 rounded-xl border border-border bg-card p-4 shadow-xs", className)}>
       <div className={cn("mb-3 flex flex-wrap items-start justify-between gap-2", headerClassName)}>
         <div className="min-w-0">
           <h2 className="truncate text-sm font-semibold" title={title}>

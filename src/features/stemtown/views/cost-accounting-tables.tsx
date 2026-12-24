@@ -42,8 +42,8 @@ export function AccountingTables({ res, rows }: { res: AcctResult; rows: CostRow
   void grids;
   return (
     <div className="space-y-3">
-      <div className="flex flex-wrap items-end gap-x-2 gap-y-2 border-b border-border pb-3">
-        <div className="flex min-w-0 flex-1 flex-wrap items-end gap-x-1" role="tablist">
+      <div className="flex flex-wrap items-end gap-x-2 gap-y-2 border-b border-border pb-2 sm:pb-3">
+        <div className="flex min-w-0 flex-1 flex-nowrap items-end gap-x-1 overflow-x-auto sm:flex-wrap sm:overflow-visible" role="tablist">
           {tabs.map((t) => (
             <button
               key={t.key}
@@ -52,7 +52,7 @@ export function AccountingTables({ res, rows }: { res: AcctResult; rows: CostRow
               aria-selected={tab === t.key}
               onClick={() => setTab(t.key)}
               className={cn(
-                "border-b-[3px] px-4 pb-2 pt-1 text-sm font-medium transition-colors",
+                "shrink-0 whitespace-nowrap border-b-[3px] px-3 pb-2 pt-1 text-sm font-medium transition-colors sm:px-4",
                 tab === t.key ? "border-[#2C8FF9] font-semibold text-[#2C8FF9]" : "border-transparent text-muted-foreground hover:text-foreground",
               )}
             >

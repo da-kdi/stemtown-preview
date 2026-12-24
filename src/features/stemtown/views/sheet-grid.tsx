@@ -54,6 +54,7 @@ export function SheetGrid({ ws, name, defaultFormulas = false, freezeCols = 0 }:
   const r0 = page * PAGE;
   const rows = Array.from({ length: Math.min(PAGE, nRows - r0) }, (_, i) => r0 + i);
   const widths = (ws["!cols"] ?? []) as { wch?: number }[];
+  const colW = (c: number) => Math.max(56, Math.min(380, Math.round((widths[c]?.wch ?? 10) * 7.5)));
   const selCell = sel ? (ws[sel] as XLSX.CellObject | undefined) : undefined;
   // công thức mảng (ARRAYFORMULA): ô đầu giữ công thức, các ô còn lại thuộc vùng của nó
   const arrays = useMemo(() => {
@@ -95,12 +96,16 @@ export function SheetGrid({ ws, name, defaultFormulas = false, freezeCols = 0 }:
         {selArr && <span className="ml-auto shrink-0 text-muted-foreground">công thức ở {selArr.origin}, chạy cả cột → {show({ ...(selCell ?? { t: "z" }), f: undefined } as XLSX.CellObject, false)}</span>}
       </div>
       <div className="max-h-[70vh] overflow-auto rounded-md border border-input">
-        <table className="border-collapse text-xs" style={{ fontFamily: "Segoe UI, sans-serif" }}>
+        <table className="border-collapse text-xs" style={{ fontFamily: "Segoe UI, sans-serif", tableLayout: "fixed", width: 36 + cols.reduce((t, c) => t + colW(c), 0) }}>
+          <colgroup>
+            <col style={{ width: 36 }} />
+            {cols.map((c) => <col key={c} style={{ width: colW(c) }} />)}
+          </colgroup>
           <thead className="sticky top-0 z-10">
             <tr>
               <th className="sticky left-0 z-20 border border-input bg-secondary px-1" style={{ minWidth: 36 }} />
               {cols.map((c) => (
-                <th key={c} className="border border-input bg-secondary px-2 py-0.5 font-medium text-muted-foreground" style={{ minWidth: Math.max(48, Math.min(380, (widths[c]?.wch ?? 10) * 7)) }}>
+                <th key={c} className="border border-input bg-secondary px-2 py-0.5 font-medium text-muted-foreground" >
                   {XLSX.utils.encode_col(c)}
                 </th>
               ))}
@@ -115,6 +120,8 @@ export function SheetGrid({ ws, name, defaultFormulas = false, freezeCols = 0 }:
                   const cell = ws[addr] as XLSX.CellObject | undefined;
                   const ar = arrays.get(addr);
                   const txt = show(cell, formulas, ar ? { ...ar, origin: ar.origin === addr ? "" : ar.origin } : undefined);
+                  const nextCell = ws[XLSX.utils.encode_cell({ r, c: c + 1 })] as XLSX.CellObject | undefined;
+                  const spill = typeof cell?.v === "string" && cell.v !== "" && !cell.f && (nextCell === undefined || nextCell.v === "" || nextCell.v === undefined) && !(cell as unknown as { s?: { alignment?: { wrapText?: boolean } } }).s?.alignment?.wrapText;
                   const isNum = cell?.t === "n" && !(formulas && (cell.f || ar));
                   return (
                     <td
@@ -122,7 +129,7 @@ export function SheetGrid({ ws, name, defaultFormulas = false, freezeCols = 0 }:
                       onClick={() => setSel(addr)}
                       title={ar ? `ARRAYFORMULA ở ${ar.origin}` : cell?.f ? "=" + cell.f : undefined}
                       className={cn("cursor-cell border border-input px-1.5 py-0.5", isNum && "text-right tabular-nums", sel === addr && "outline outline-2 outline-[#2C8FF9]")}
-                      style={{ maxWidth: formulas && cell?.f ? 380 : 420, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", ...cssOf(cell) }}
+                      style={{ maxWidth: formulas && cell?.f ? 380 : 420, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", ...cssOf(cell), ...(spill ? { overflow: "visible", textOverflow: "clip", position: "relative", zIndex: 1 } : {}) }}
                     >
                       {txt}
                     </td>

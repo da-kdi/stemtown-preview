@@ -225,7 +225,7 @@ function Info({ text }: { text: string }) {
 
 function TourKpi({ label, def, value, unit, delta, sub }: { label: string; def: string; value: string; unit?: string; delta?: ReactNode; sub: ReactNode }) {
   return (
-    <div className="flex flex-col rounded-xl border border-border bg-card p-4 shadow-xs">
+    <div className="flex min-w-0 flex-col rounded-xl border border-border bg-card p-4 shadow-xs">
       <div className="flex items-center gap-1.5 text-sm font-medium text-muted-foreground">
         {label}
         <Info text={def} />

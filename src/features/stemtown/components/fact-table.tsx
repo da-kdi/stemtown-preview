@@ -55,7 +55,7 @@ export function FactTable<T>({
   };
 
   return (
-    <section className="rounded-xl border border-border bg-card p-4 shadow-xs">
+    <section className="min-w-0 rounded-xl border border-border bg-card p-4 shadow-xs">
       <div className="mb-3 flex flex-wrap items-start justify-between gap-2">
         <div>
           <h2 className="text-sm font-semibold">{title}</h2>
